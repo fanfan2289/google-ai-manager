@@ -18,7 +18,7 @@ The rules live in `DESIGN.md` at the repo root (shared with Antigravity and othe
 
 ## While writing
 
-- This is one static HTML file served by `scripts/colab_gpu_monitor.py` and shown in the desktop app's WebView2: no build step, no external JS. The only external resource is the Geist font stylesheet (the page falls back to Microsoft YaHei UI offline).
+- This is one static HTML file served by `scripts/colab_gpu_monitor.py` and shown in the desktop app's WebView2: no build step and no external resources at all. Fonts (Geist / Geist Mono variable woff2) and images are bundled in `scripts/static/` and served from `/static/` (flat file names matching `STATIC_RE` in `colab_gpu_monitor.py`; add a new extension there and in `STATIC_TYPES` if needed).
 - Prefer changing a token or the spec layer over adding one-off rules.
 
 ## Acceptance (do not skip)

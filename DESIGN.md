@@ -23,7 +23,7 @@
 
 ## 3. 字体、网格、圆角、图标
 
-- 字体：`Geist`，中文退回 `Microsoft YaHei UI`；数字和代码用 `Geist Mono`。所有颜色、字体都通过 `:root` 里的 CSS 变量取值，不写死。
+- 字体：`Geist`，中文退回 `Microsoft YaHei UI`；数字和代码用 `Geist Mono`。两种字体的可变字重 woff2 文件放在 `scripts/static/`，通过 `/static/` 加载，离线也能用；许可证是 SIL OFL 1.1（`scripts/static/geist-OFL.txt`）。不引用任何在线字体或 CDN。所有颜色、字体都通过 `:root` 里的 CSS 变量取值，不写死。
 - 字号只用这几档：
 
   | 用途 | 字号 | 字重 |

@@ -4,14 +4,16 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Google AI Manager</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap" />
+<link rel="preload" href="/static/geist-variable.woff2" as="font" type="font/woff2" crossorigin />
 <script>
   // Theme: "light" (default) or "dark"; stored per browser profile (the desktop shell has its own).
   document.documentElement.dataset.theme = localStorage.getItem("gamTheme") || "light";
 </script>
 <style>
+  /* Geist / Geist Mono variable fonts (Vercel, SIL OFL 1.1 — scripts/static/geist-OFL.txt), bundled so the UI works offline */
+  @font-face { font-family: "Geist"; src: url("/static/geist-variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url("/static/geist-mono-variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+
   /* Design tokens — see DESIGN spec: 90% neutral, one accent, status colours only for status.
      Dark theme first (fallback), light theme (default) below. */
   :root {

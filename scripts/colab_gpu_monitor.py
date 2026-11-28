@@ -48,8 +48,9 @@ HOLD_STATE_PATH = LOGS_DIR / "active_hold.json"
 DOWNLOADS_DIR = PROJECT_DIR / "downloads"
 UI_HTML_PATH = SCRIPT_DIR / "monitor_ui.html"
 STATIC_DIR = SCRIPT_DIR / "static"
-STATIC_RE = re.compile(r"^[a-z0-9_-]{1,64}\.(png|svg)$")
-APP_VERSION = "2.9"
+STATIC_RE = re.compile(r"^[a-z0-9_-]{1,64}\.(png|svg|woff2)$")
+STATIC_TYPES = {"png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2"}
+APP_VERSION = "2.9.1"
 
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
@@ -2485,7 +2486,7 @@ def make_handler(engine: MonitorEngine):
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
 
-            if path.startswith("/static/"):  # about-page images; flat whitelist-by-pattern, no traversal
+            if path.startswith("/static/"):  # about-page images + bundled Geist fonts; flat whitelist-by-pattern, no traversal
                 name = path[len("/static/"):]
                 f = STATIC_DIR / name
                 if not STATIC_RE.match(name) or not f.is_file():
@@ -2493,8 +2494,8 @@ def make_handler(engine: MonitorEngine):
                     return
                 data = f.read_bytes()
                 self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", "image/png" if name.endswith(".png") else "image/svg+xml")
-                self.send_header("Cache-Control", "max-age=3600")
+                self.send_header("Content-Type", STATIC_TYPES[name.rsplit(".", 1)[1]])
+                self.send_header("Cache-Control", "max-age=86400" if name.endswith(".woff2") else "max-age=3600")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)

@@ -8,7 +8,7 @@
 **Google AI Pro** users. It gathers the monthly allowances of one or more Google accounts into one
 panel and adds Colab GPU grabbing with strict anti-ghost-billing guards.
 
-Current version: **v2.9**
+Current version: **v2.9.1**
 
 ## Features
 
@@ -59,4 +59,5 @@ wsl.exe -d Ubuntu -e bash -lc '$HOME/.local/share/uv/tools/google-colab-cli/bin/
 wsl.exe -d Ubuntu -e python3 -u scripts/colab_gpu_monitor.py --port 8766 --no-probe   # safe read-only backend
 ```
 
-See [AGENTS.md](./AGENTS.md) for architecture and safety invariants. Licensed under MIT.
+See [AGENTS.md](./AGENTS.md) for architecture and safety invariants and [DESIGN.md](./DESIGN.md) for the UI spec. Licensed under MIT.
+The bundled UI fonts [Geist / Geist Mono](https://github.com/vercel/geist-font) (Vercel) are under the SIL Open Font License 1.1, see [scripts/static/geist-OFL.txt](./scripts/static/geist-OFL.txt).
