@@ -27,6 +27,7 @@ import re
 import signal
 import socket
 import sqlite3
+import errno
 import subprocess
 import sys
 import threading
@@ -50,7 +51,7 @@ UI_HTML_PATH = SCRIPT_DIR / "monitor_ui.html"
 STATIC_DIR = SCRIPT_DIR / "static"
 STATIC_RE = re.compile(r"^[a-z0-9_-]{1,64}\.(png|svg|woff2)$")
 STATIC_TYPES = {"png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2"}
-APP_VERSION = "2.9.1"
+APP_VERSION = "2.9.3"
 
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
@@ -943,13 +944,20 @@ class MonitorEngine:
         for b in benefits_catalog.catalog():
             b["snapshot"] = snaps.get(b.get("provider") or "")
             items.append(b)
+        return {"account": acct, "plans_url": benefits_catalog.PLANS_URL, "items": items,
+                "antigravity_accounts": self.antigravity_accounts()}
+
+    def antigravity_accounts(self) -> list[dict[str, Any]]:
+        """All Antigravity Tools accounts; `in_hub` / `hub_name` link them to accounts-hub entries by email."""
         ag = self.providers.get("antigravity")
-        known = {(self.accounts.email_of(n) or "").lower() for n in self.accounts.names()}
-        ag_rows = []
+        hub = {(self.accounts.email_of(n) or "").lower(): n for n in self.accounts.names()}
+        rows = []
         for snap in ag.all_accounts():
-            snap["in_hub"] = str((snap.get("extra") or {}).get("email") or "").lower() in known
-            ag_rows.append(snap)
-        return {"account": acct, "plans_url": benefits_catalog.PLANS_URL, "items": items, "antigravity_accounts": ag_rows}
+            email = str((snap.get("extra") or {}).get("email") or "").lower()
+            snap["hub_name"] = hub.get(email) if email else None
+            snap["in_hub"] = snap["hub_name"] is not None
+            rows.append(snap)
+        return rows
 
     # ------------------------------------------------------------------ first-run self check (M4)
     def self_check(self, *, force: bool = False) -> dict[str, Any]:
@@ -2561,6 +2569,14 @@ def make_handler(engine: MonitorEngine):
                     self._send_json({"error": str(exc)}, status=500)
                 return
 
+            if path == "/api/antigravity":  # every Antigravity Tools account (local cache, no tokens)
+                try:
+                    self._send_json({"accounts": engine.antigravity_accounts(),
+                                     "tools": engine.providers.get("antigravity").tools_settings()})
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, status=500)
+                return
+
             if path == "/api/accounts/overview":
                 force = (qs.get("refresh") or ["0"])[0] in ("1", "true", "yes")
                 try:
@@ -2952,7 +2968,18 @@ def main() -> int:
         engine.run_probe_cycle(manual=True)
         return 0
 
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
+    # A backend being replaced stops serving HTTP first and keeps the port bound while it finishes its
+    # release checks (anti ghost billing), so the replacement waits for the port instead of exiting.
+    bind_deadline = time.time() + 60.0
+    while True:
+        try:
+            server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
+            break
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE or time.time() > bind_deadline:
+                raise
+            print(f"[{_now_iso()}] [gpu_monitor] 端口 {args.port} 仍被旧进程占用，等待释放...", flush=True)
+            time.sleep(1.0)
     server.daemon_threads = True
 
     def _shutdown_now():

@@ -91,7 +91,10 @@ class AntigravityProvider(QuotaProvider):
         if not root:
             return []
         data = paths.read_json(root / "accounts.json", {}) or {}
-        current = data.get("current_account_id")
+        # Antigravity Tools keeps one "current" per client; the classic IDE has its own pointer.
+        target = data.get("current_target_ide") or "agy"
+        current = data.get("current_classic_account_id") if target == "classic" else data.get("current_account_id")
+        current = current or data.get("current_account_id")
         out = []
         for a in data.get("accounts") or []:
             if isinstance(a, dict) and a.get("id"):
@@ -131,7 +134,7 @@ class AntigravityProvider(QuotaProvider):
         metrics = parse_quota(quota)
         if not metrics:
             return ProviderSnapshot(provider=self.id, account=account_label, status=NOT_CONFIGURED, extra=extra,
-                                    error="Antigravity Tools 尚未缓存该账号的额度，请在 Antigravity Tools 中刷新一次")
+                                    error="还没有这个账号的额度数据")
         return ProviderSnapshot(provider=self.id, account=account_label, status=OK, metrics=metrics, extra=extra)
 
     def snapshot(self, account: str) -> ProviderSnapshot:
@@ -147,6 +150,28 @@ class AntigravityProvider(QuotaProvider):
                 error="该账号未在 Antigravity Tools 中登录（按邮箱匹配）" if email else "账号邮箱未知，无法匹配 Antigravity 账号",
             )
         return self.snapshot_for_cached_account(match, account)
+
+    def tools_settings(self) -> dict[str, Any]:
+        """Which client Antigravity Tools switches (agy / ide / classic) and its own auto-switch setting.
+
+        Only these named, non-secret keys are kept; the rest of gui_config.json (API key, admin
+        password, proxy settings) is never returned.
+        """
+        root = self.root()
+        if not root:
+            return {}
+        acc = paths.read_json(root / "accounts.json", {}) or {}
+        gui = paths.read_json(root / "gui_config.json", {}) or {}
+        cas = gui.get("classic_auto_switch") if isinstance(gui.get("classic_auto_switch"), dict) else {}
+        target = acc.get("current_target_ide") if acc.get("current_target_ide") in ("agy", "ide", "classic") else "agy"
+        return {
+            "target": target,
+            "auto_switch": {
+                "enabled": bool(cas.get("enabled")),
+                "threshold": cas.get("threshold_percentage") if isinstance(cas.get("threshold_percentage"), (int, float)) else None,
+                "on_depleted": bool(gui.get("auto_switch_classic_depleted")),
+            },
+        }
 
     def all_accounts(self) -> list[dict[str, Any]]:
         """Snapshots for every account cached by Antigravity Tools (for the benefits center)."""

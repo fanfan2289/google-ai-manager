@@ -33,6 +33,8 @@ try:  # optional: Google Flow credits reader (needs websocket-client)
 except Exception:  # pragma: no cover - missing dependency just disables the feature
     flow_reader = None
 
+import antigravity_switch  # Antigravity account switching via Antigravity Tools' own CLI (no tokens here)
+
 FLOW_REFRESH_SECONDS = 30 * 60
 GCP_REFRESH_SECONDS = 6 * 3600
 _FLOW_LOCK = threading.Lock()
@@ -41,7 +43,7 @@ APP_TITLE = "Google AI Manager"
 BACKEND_HOST = "127.0.0.1"
 BACKEND_PORT = 8765
 BACKEND_URL = f"http://{BACKEND_HOST}:{BACKEND_PORT}"
-EXPECTED_VERSION = "2.9.1"  # must match APP_VERSION in scripts/colab_gpu_monitor.py
+EXPECTED_VERSION = "2.9.3"  # must match APP_VERSION in scripts/colab_gpu_monitor.py
 # Google pages the UI may open in the default browser (keep in sync with providers/benefits.py).
 EXTERNAL_URL_PREFIXES = (
     "https://accounts.google.com/",
@@ -329,7 +331,9 @@ def ensure_wsl_backend() -> None:
         env=env,
     )
 
-    deadline = time.time() + 25.0
+    # The new backend waits (up to 60 s) for an old one that still holds the port while it finishes its
+    # release checks, so allow for that on top of the normal start-up time.
+    deadline = time.time() + 75.0
     while time.time() < deadline:
         h = _check_backend_health()
         if h and h.get("ok"):
@@ -421,6 +425,15 @@ class DesktopController:
         DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
         os.startfile(str(DOWNLOADS_DIR))
         return {"ok": True}
+
+    # ---- Antigravity: switching runs inside Antigravity Tools' CLI (subprocess only, no UI objects) ----
+    def antigravity_current(self) -> dict[str, Any]:
+        return antigravity_switch.current()
+
+    def antigravity_switch(self, email: str, target: str) -> dict[str, Any]:
+        res = antigravity_switch.switch(email, target)
+        _log_desktop(f"Antigravity switch ({target}): ok={res.get('ok')} rc={res.get('returncode')}")
+        return res
 
     # ---- Google Flow credits (experimental; dedicated Edge profile per account) ----
     def flow_status(self, accounts: list[str] | None = None) -> dict[str, Any]:
@@ -674,6 +687,12 @@ class JsBridge:
 
     def open_downloads_folder(self) -> dict[str, Any]:
         return self._ctrl.open_downloads_folder()
+
+    def antigravity_current(self) -> dict[str, Any]:
+        return self._ctrl.antigravity_current()
+
+    def antigravity_switch(self, email: str, target: str) -> dict[str, Any]:
+        return self._ctrl.antigravity_switch(email, target)
 
     def flow_status(self, accounts: list[str] | None = None) -> dict[str, Any]:
         return self._ctrl.flow_status(accounts)

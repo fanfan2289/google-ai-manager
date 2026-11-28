@@ -78,6 +78,25 @@ class AntigravityTests(unittest.TestCase):
         self.assertEqual(self.p.snapshot("alt").status, NOT_CONFIGURED)
         self.assertEqual(len(self.p.all_accounts()), 2)
 
+    def test_classic_target_uses_its_own_current_pointer(self) -> None:
+        _write(self.root / "accounts.json", {"current_account_id": "a1", "current_classic_account_id": "a2",
+                                             "current_target_ide": "classic", "accounts": [
+            {"id": "a1", "email": "pro@example.com"}, {"id": "a2", "email": "free@example.com"}]})
+        cur = {a["id"]: a["current"] for a in self.p.list_accounts()}
+        self.assertEqual(cur, {"a1": False, "a2": True})
+
+    def test_tools_settings_keeps_only_named_keys(self) -> None:
+        _write(self.root / "gui_config.json", {"proxy": {"api_key": "SECRET", "admin_password": "SECRET"},
+                                               "classic_auto_switch": {"enabled": True, "threshold_percentage": 10,
+                                                                       "monitored_models": ["x"]},
+                                               "auto_switch_classic_depleted": False})
+        _write(self.root / "accounts.json", {"current_target_ide": "classic", "accounts": []})
+        s = self.p.tools_settings()
+        self.assertEqual(s, {"target": "classic", "auto_switch": {"enabled": True, "threshold": 10, "on_depleted": False}})
+        self.assertNotIn("SECRET", json.dumps(s))
+        _write(self.root / "accounts.json", {"current_target_ide": "rm -rf", "accounts": []})
+        self.assertEqual(self.p.tools_settings()["target"], "agy")
+
     def test_unavailable_without_cache(self) -> None:
         p = AntigravityProvider(root=Path(self.tmp.name) / "missing")
         self.assertFalse(p.availability()[0])
