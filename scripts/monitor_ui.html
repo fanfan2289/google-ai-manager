@@ -4,120 +4,119 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Google AI Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap" />
 <script>
   // Theme: "light" (default) or "dark"; stored per browser profile (the desktop shell has its own).
   document.documentElement.dataset.theme = localStorage.getItem("gamTheme") || "light";
 </script>
 <style>
+  /* Design tokens — see DESIGN spec: 90% neutral, one accent, status colours only for status.
+     Dark theme first (fallback), light theme (default) below. */
   :root {
-    --bg: #0a0d14;
-    --bg-sidebar: #0e131e;
-    --bg-panel: #121826;
-    --bg-card: #151c2c;
-    --bg-card-2: #1a2234;
-    --bg-hover: #1f2940;
-    --border: rgba(148, 163, 184, 0.13);
-    --border-strong: rgba(148, 163, 184, 0.25);
-    --text: #e8eef8;
-    --text-muted: #94a3b8;
-    --text-dim: #64748b;
-    --accent: #3b82f6;
-    --accent-soft: rgba(59, 130, 246, 0.15);
-    --accent-border: rgba(59, 130, 246, 0.42);
-    --emerald: #10b981;
-    --emerald-soft: rgba(16, 185, 129, 0.14);
-    --emerald-border: rgba(16, 185, 129, 0.42);
-    --amber: #f59e0b;
-    --amber-soft: rgba(245, 158, 11, 0.15);
-    --amber-border: rgba(245, 158, 11, 0.45);
-    --crimson: #ef4444;
-    --crimson-soft: rgba(239, 68, 68, 0.14);
-    --crimson-border: rgba(239, 68, 68, 0.42);
-    --purple: #a855f7;
-    --purple-soft: rgba(168, 85, 247, 0.15);
-    --radius: 12px;
+    --bg: #0e0e0f;
+    --bg-sidebar: #0e0e0f;
+    --bg-panel: #1a1a1c;
+    --bg-card: #18181a;
+    --bg-card-2: #232326;
+    --bg-hover: #2c2c30;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text: #ededed;
+    --text-muted: #a1a1a1;
+    --text-dim: #a1a1a1;
+    --text-strong: #fafafa;
+    --accent: #3d8bfd;
+    --accent-hover: #5a9cfd;
+    --accent-soft: rgba(61, 139, 253, 0.14);
+    --accent-border: rgba(61, 139, 253, 0.4);
+    --emerald: #4cb77a;
+    --emerald-soft: rgba(76, 183, 122, 0.12);
+    --emerald-border: rgba(76, 183, 122, 0.4);
+    --amber: #d9a043;
+    --amber-soft: rgba(217, 160, 67, 0.12);
+    --amber-border: rgba(217, 160, 67, 0.4);
+    --crimson: #e5615b;
+    --crimson-soft: rgba(229, 97, 91, 0.12);
+    --crimson-border: rgba(229, 97, 91, 0.4);
+    --purple: #a1a1a1;
+    --purple-soft: rgba(255, 255, 255, 0.06);
+    --radius: 16px;
     --radius-sm: 8px;
-    --text-strong: #f8fafc;
-    --text-blue: #93c5fd;
-    --text-amber: #fcd34d;
-    --text-crimson: #fca5a5;
-    --text-emerald: #6ee7b7;
-    --fill-deep: rgba(10, 13, 20, 0.45);
-    --fill-deeper: rgba(10, 13, 20, 0.55);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --text-blue: #6aa6fd;
+    --text-amber: #e3b263;
+    --text-crimson: #ef8a85;
+    --text-emerald: #6fcb96;
+    --fill-deep: transparent;
+    --fill-deeper: #232326;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     --card-shadow: none;
-    --backdrop: rgba(2, 6, 15, 0.66);
-    --toast-bg: #162033;
-    --toast-ok: #0d2420;
-    --toast-warn: #261d0d;
-    --toast-err: #281115;
-    --log-bg: #070a10;
-    --log-fg: #cbd5e1;
-    --nav-active-bg: var(--accent);
-    --nav-active-fg: #fff;
-    --main-glow: radial-gradient(900px 420px at 18% -12%, rgba(59, 130, 246, 0.11), transparent 60%),
-                 radial-gradient(700px 380px at 85% -15%, rgba(16, 185, 129, 0.08), transparent 55%);
-    --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-    --sans: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+    --backdrop: rgba(0, 0, 0, 0.6);
+    --toast-bg: #232326;
+    --toast-ok: #232326;
+    --toast-warn: #232326;
+    --toast-err: #232326;
+    --log-bg: #0a0a0b;
+    --log-fg: #d4d4d4;
+    --nav-active-bg: #fafafa;
+    --nav-active-fg: #181818;
+    --main-glow: linear-gradient(transparent, transparent);
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --mono: "Geist Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+    --sans: "Geist", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
   }
 
-  /* Light theme (default since v2.8.1, Antigravity Tools style); dark = the original palette above */
+  /* Light theme (default): #181818 / #6A6A6A text, one accent */
   :root[data-theme="light"] {
-    --bg: #f5f7fb;
-    --bg-sidebar: #ffffff;
+    --bg: #f5f5f7;
+    --bg-sidebar: #f5f5f7;
     --bg-panel: #ffffff;
     --bg-card: #ffffff;
-    --bg-card-2: #f1f5f9;
-    --bg-hover: #e8edf4;
-    --border: rgba(15, 23, 42, 0.09);
-    --border-strong: rgba(15, 23, 42, 0.16);
-    --text: #0f172a;
-    --text-muted: #475569;
-    --text-dim: #64748b;
-    --text-strong: #0b1220;
-    --accent: #2563eb;
-    --accent-soft: rgba(37, 99, 235, 0.09);
-    --accent-border: rgba(37, 99, 235, 0.32);
-    --emerald-soft: rgba(16, 185, 129, 0.11);
-    --emerald-border: rgba(16, 185, 129, 0.38);
-    --amber-soft: rgba(245, 158, 11, 0.12);
-    --amber-border: rgba(217, 119, 6, 0.38);
-    --crimson-soft: rgba(239, 68, 68, 0.09);
-    --crimson-border: rgba(220, 38, 38, 0.32);
-    --purple-soft: rgba(168, 85, 247, 0.10);
-    --text-blue: #1d4ed8;
-    --text-amber: #b45309;
-    --text-crimson: #b91c1c;
-    --text-emerald: #047857;
-    --fill-deep: #f8fafc;
-    --fill-deeper: #f1f5f9;
-    --shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
-    --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 6px rgba(15, 23, 42, 0.04);
-    --backdrop: rgba(15, 23, 42, 0.32);
+    --bg-card-2: #f2f2f4;
+    --bg-hover: #e8e8eb;
+    --border: rgba(0, 0, 0, 0.08);
+    --border-strong: rgba(0, 0, 0, 0.14);
+    --text: #181818;
+    --text-muted: #6a6a6a;
+    --text-dim: #6a6a6a;
+    --text-strong: #181818;
+    --accent: #0071e3;
+    --accent-hover: #0062c4;
+    --accent-soft: rgba(0, 113, 227, 0.08);
+    --accent-border: rgba(0, 113, 227, 0.32);
+    --emerald: #2f9e5e;
+    --emerald-soft: rgba(47, 158, 94, 0.08);
+    --emerald-border: rgba(47, 158, 94, 0.32);
+    --amber: #c98a1b;
+    --amber-soft: rgba(201, 138, 27, 0.1);
+    --amber-border: rgba(201, 138, 27, 0.36);
+    --crimson: #d4443e;
+    --crimson-soft: rgba(212, 68, 62, 0.08);
+    --crimson-border: rgba(212, 68, 62, 0.32);
+    --purple: #6a6a6a;
+    --purple-soft: rgba(0, 0, 0, 0.04);
+    --text-blue: #0066cc;
+    --text-amber: #9a6410;
+    --text-crimson: #b8342f;
+    --text-emerald: #237a48;
+    --fill-deep: transparent;
+    --fill-deeper: #f5f5f7;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    --card-shadow: none;
+    --backdrop: rgba(0, 0, 0, 0.24);
     --toast-bg: #ffffff;
-    --toast-ok: #ecfdf5;
-    --toast-warn: #fffbeb;
-    --toast-err: #fef2f2;
-    --log-bg: #0f172a;
-    --log-fg: #e2e8f0;
-    --nav-active-bg: #0f172a;
+    --toast-ok: #ffffff;
+    --toast-warn: #ffffff;
+    --toast-err: #ffffff;
+    --log-bg: #181818;
+    --log-fg: #e5e5e5;
+    --nav-active-bg: #181818;
     --nav-active-fg: #ffffff;
     --main-glow: linear-gradient(transparent, transparent);
   }
-  :root[data-theme="light"] .card, :root[data-theme="light"] .ov-card, :root[data-theme="light"] .kpi-card,
-  :root[data-theme="light"] .gpu-card, :root[data-theme="light"] .acct-card, :root[data-theme="light"] .todo-item,
-  :root[data-theme="light"] .bn-tile, :root[data-theme="light"] .prov-tile { box-shadow: var(--card-shadow); border-color: var(--border); }
-  :root[data-theme="light"] .ov-card:hover { border-color: var(--accent-border); background: #ffffff; }
-  :root[data-theme="light"] .topnav-inner { background: #f1f5f9; border-color: transparent; }
-  :root[data-theme="light"] .icon-btn, :root[data-theme="light"] .quota-chip { background: #f1f5f9; border-color: transparent; }
-  :root[data-theme="light"] .icon-btn:hover { background: #e2e8f0; }
-  :root[data-theme="light"] .icon-btn.danger { background: var(--crimson-soft); border-color: var(--crimson-border); }
-  :root[data-theme="light"] .appbar { box-shadow: 0 1px 0 var(--border); border-bottom-color: transparent; }
-  :root[data-theme="light"] .hold-hero { box-shadow: 0 6px 20px rgba(245, 158, 11, 0.10); }
-  :root[data-theme="light"] .brand-icon { box-shadow: 0 2px 8px rgba(60, 64, 67, 0.15); }
-  :root[data-theme="light"] .status-dot { box-shadow: none; }
-  :root[data-theme="light"] .content-scroll::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.18); }
-  :root[data-theme="light"] .seg-btn.active-amber { color: #1f1300; }
+  :root[data-theme="light"] .ov-card:hover { background: #ffffff; }
+  :root[data-theme="light"] .content-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.16); }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -126,7 +125,7 @@
     font-family: var(--sans);
     background: var(--bg);
     color: var(--text);
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.45;
     user-select: none;
   }
@@ -148,21 +147,21 @@
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    padding: 16px 12px 14px;
-    gap: 14px;
+    padding: 16px 12px 16px;
+    gap: 16px;
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 6px 8px 10px;
+    gap: 12px;
+    padding: 8px 8px 12px;
     border-bottom: 1px solid var(--border);
   }
   .brand-icon {
     width: 34px;
     height: 34px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #ffffff;
     display: flex;
     align-items: center;
@@ -171,18 +170,18 @@
     flex-shrink: 0;
   }
   .brand-title {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.2px;
     color: var(--text-strong);
   }
   .brand-sub {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-dim);
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-top: 1px;
+    gap: 8px;
+    margin-top: 0;
   }
   .status-dot {
     width: 7px;
@@ -208,23 +207,23 @@
     gap: 4px;
   }
   .nav-label {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.8px;
     color: var(--text-dim);
-    padding: 4px 10px 4px;
+    padding: 4px 12px 4px;
   }
   .nav-item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 11px;
-    border-radius: 9px;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
     color: var(--text-muted);
     cursor: pointer;
     border: 1px solid transparent;
-    transition: all 0.14s ease;
+    transition: background-color 120ms var(--ease), color 120ms var(--ease);
     font-weight: 500;
   }
   .nav-item:hover {
@@ -239,9 +238,9 @@
   }
   .nav-item .nav-badge {
     margin-left: auto;
-    font-size: 11px;
+    font-size: 12px;
     font-family: var(--mono);
-    padding: 1px 6px;
+    padding: 0 8px;
     border-radius: 99px;
     background: rgba(148, 163, 184, 0.15);
     color: var(--text);
@@ -257,17 +256,17 @@
   .acct-mini {
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 11px;
+    border-radius: 12px;
+    padding: 12px 12px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
   .acct-mini-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-muted);
   }
   .acct-ccu {
@@ -277,13 +276,13 @@
     color: var(--text-strong);
     display: flex;
     align-items: baseline;
-    gap: 5px;
+    gap: 4px;
   }
-  .acct-ccu span { font-size: 11px; color: var(--text-dim); font-weight: 500; }
+  .acct-ccu span { font-size: 12px; color: var(--text-dim); font-weight: 500; }
   .acct-meta {
     display: flex;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-dim);
     font-family: var(--mono);
   }
@@ -291,36 +290,36 @@
   .sidebar-actions {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
 
   /* Top app bar (v2.7.1, Antigravity Tools style) */
-  .appbar { height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 22px;
+  .appbar { height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 24px;
             background: var(--bg-sidebar); border-bottom: 1px solid var(--border); position: relative; z-index: 20; }
   .appbar .brand { border-bottom: none; padding: 0; min-width: 0; flex-shrink: 0; }
   .topnav { flex: 1; display: flex; justify-content: center; min-width: 0; }
-  .topnav-inner { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  .topnav-inner { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px;
                   background: rgba(148, 163, 184, 0.07); border: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
   .topnav-inner::-webkit-scrollbar { display: none; }
-  .topnav .nav-item { position: relative; gap: 6px; padding: 7px 11px; border-radius: 999px; border: none; white-space: nowrap; }
-  .topnav .nav-item .ni { font-size: 15px; line-height: 1; }
-  .topnav .nav-item .nl { display: none; font-size: 12.5px; }
+  .topnav .nav-item { position: relative; gap: 8px; padding: 8px 12px; border-radius: 999px; border: none; white-space: nowrap; }
+  .topnav .nav-item .ni { font-size: 16px; line-height: 1; }
+  .topnav .nav-item .nl { display: none; font-size: 14px; }
   .topnav .nav-item.active { background: var(--nav-active-bg); color: var(--nav-active-fg); }
   .topnav .nav-item.active .nl { display: inline; }
   .topnav .nav-item .nav-badge { position: absolute; top: 1px; right: 1px; margin: 0; padding: 0 4px; min-width: 15px; height: 15px;
-                                 line-height: 15px; font-size: 9.5px; text-align: center; background: var(--crimson); color: #fff; border: none; }
+                                 line-height: 15px; font-size: 12px; text-align: center; background: var(--crimson); color: #fff; border: none; }
   .topnav .nav-item .nav-badge.amber { background: var(--amber); color: #1f1300; border: none; }
   .nav-sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 4px; flex-shrink: 0; }
   .appbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: rgba(148,163,184,.07);
-              color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; }
+              color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; }
   .icon-btn:hover { background: rgba(148,163,184,.15); }
   .icon-btn.danger { background: var(--crimson-soft); border-color: var(--crimson-border); }
   .icon-btn.danger:hover { background: rgba(239,68,68,.25); }
   .quota-chip { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px;
                 border: 1px solid var(--border); background: rgba(148,163,184,.07); cursor: pointer; font-size: 12px; color: var(--text-muted); }
-  .quota-chip b { font-family: var(--mono); color: var(--text-strong); font-size: 13px; }
-  .mini-panel { display: none; position: absolute; right: 0; top: 44px; width: 260px; padding: 14px; border-radius: 12px; cursor: default;
+  .quota-chip b { font-family: var(--mono); color: var(--text-strong); font-size: 14px; }
+  .mini-panel { display: none; position: absolute; right: 0; top: 44px; width: 260px; padding: 16px; border-radius: 12px; cursor: default;
                 background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow); }
   .mini-panel.open { display: block; }
   .mini-panel .acct-mini-top { margin-bottom: 4px; }
@@ -339,7 +338,7 @@
 
   .topbar {
     flex-shrink: 0;
-    padding: 22px 30px 4px;
+    padding: 24px 32px 4px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -352,17 +351,17 @@
     min-width: 0;
   }
   .page-title {
-    font-size: 21px;
+    font-size: 24px;
     font-weight: 700;
     color: var(--text-strong);
   }
   .pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 3px 10px;
+    gap: 8px;
+    padding: 4px 12px;
     border-radius: 99px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     border: 1px solid var(--border);
     background: var(--bg-card);
@@ -377,9 +376,9 @@
   .view-hidden { display: none !important; }
   .view-acct-row { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
   .view-acct select:disabled { opacity: .6; cursor: not-allowed; }
-  .view-acct { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12.5px; color: var(--text-dim); font-weight: 600; }
-  .view-acct select { padding: 6px 30px 6px 12px; border-radius: 99px; border: 1px solid var(--border); background-color: var(--bg-card);
-                      color: var(--text-strong); font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .view-acct { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 14px; color: var(--text-dim); font-weight: 600; }
+  .view-acct select { padding: 8px 32px 8px 12px; border-radius: 99px; border: 1px solid var(--border); background-color: var(--bg-card);
+                      color: var(--text-strong); font-weight: 700; font-size: 14px; cursor: pointer; }
   .topbar-right {
     display: flex;
     align-items: center;
@@ -390,10 +389,10 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 14px 30px 32px;
+    padding: 16px 32px 32px;
   }
   .content-scroll::-webkit-scrollbar { width: 8px; }
-  .content-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.2); border-radius: 4px; }
+  .content-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.2); border-radius: 8px; }
   .content-scroll::-webkit-scrollbar-track { background: transparent; }
 
   .view { display: none; flex-direction: column; gap: 16px; }
@@ -404,29 +403,29 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 7px 13px;
+    gap: 8px;
+    padding: 8px 12px;
     border-radius: var(--radius-sm);
-    font-size: 12.5px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     border: 1px solid var(--border-strong);
     background: var(--bg-card-2);
     color: var(--text);
-    transition: all 0.14s ease;
+    transition: background-color 120ms var(--ease), color 120ms var(--ease);
     white-space: nowrap;
   }
   .btn:hover:not(:disabled) { background: var(--bg-hover); border-color: rgba(148, 163, 184, 0.45); }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-sm { padding: 4px 12px; font-size: 12px; }
   .btn-primary {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    background: var(--accent);
     border-color: rgba(96, 165, 250, 0.5);
     color: #fff;
   }
   .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
   .btn-emerald {
-    background: linear-gradient(135deg, #059669, #10b981);
+    background: var(--text-strong);
     border-color: rgba(110, 231, 183, 0.5);
     color: #fff;
   }
@@ -463,17 +462,17 @@
   /* Active Hold Hero Card */
   .hold-hero {
     display: none;
-    border-radius: 14px;
-    padding: 18px 20px;
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(16, 185, 129, 0.10) 100%);
+    border-radius: 16px;
+    padding: 20px 20px;
+    background: var(--bg-card);
     border: 1px solid var(--amber-border);
     box-shadow: 0 8px 28px rgba(245, 158, 11, 0.12);
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
   .hold-hero.show { display: flex; }
   .hold-hero.job-mode {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.16) 0%, rgba(16, 185, 129, 0.12) 100%);
+    background: var(--bg-card);
     border-color: var(--accent-border);
   }
   .hold-hero-top {
@@ -489,7 +488,7 @@
     gap: 4px;
   }
   .hold-title {
-    font-size: 16.5px;
+    font-size: 16px;
     font-weight: 700;
     color: var(--text-strong);
     display: flex;
@@ -506,13 +505,13 @@
     background: var(--fill-deeper);
     border: 1px solid rgba(245, 158, 11, 0.35);
     padding: 8px 16px;
-    border-radius: 10px;
+    border-radius: 12px;
     min-width: 155px;
   }
-  .hold-countdown-label { font-size: 11px; color: var(--text-amber); font-weight: 600; }
+  .hold-countdown-label { font-size: 12px; color: var(--text-amber); font-weight: 600; }
   .hold-countdown-val {
-    font-size: 28px;
-    font-weight: 800;
+    font-size: 32px;
+    font-weight: 700;
     font-family: var(--mono);
     color: var(--text-strong);
     letter-spacing: 1px;
@@ -522,12 +521,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 9px 12px;
-    border-radius: 9px;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
     background: var(--fill-deep);
     border: 1px solid var(--border);
-    font-size: 12.5px;
+    font-size: 14px;
     flex-wrap: wrap;
   }
   .hold-actions {
@@ -542,7 +541,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 16px;
     flex-wrap: wrap;
     background: var(--bg-card);
     border: 1px solid var(--border);
@@ -552,7 +551,7 @@
   .policy-group {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
   }
   .policy-label {
@@ -565,19 +564,19 @@
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 2px;
-    gap: 2px;
+    padding: 4px;
+    gap: 4px;
   }
   .seg-btn {
     border: none;
     background: transparent;
     color: var(--text-muted);
-    padding: 5px 10px;
-    border-radius: 6px;
+    padding: 4px 12px;
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.13s ease;
+    transition: background-color 120ms var(--ease), color 120ms var(--ease);
   }
   .seg-btn:hover { color: var(--text); }
   .seg-btn.active { background: var(--accent); color: #fff; }
@@ -588,7 +587,7 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     cursor: pointer;
     font-size: 12px;
     color: var(--text-muted);
@@ -600,7 +599,7 @@
     background: rgba(148, 163, 184, 0.25);
     border-radius: 99px;
     position: relative;
-    transition: 0.16s ease;
+    transition: background-color 200ms var(--ease);
   }
   .switch-track::after {
     content: "";
@@ -611,7 +610,7 @@
     position: absolute;
     top: 3px;
     left: 3px;
-    transition: 0.16s ease;
+    transition: transform 200ms var(--ease);
   }
   .switch input:checked + .switch-track { background: var(--emerald); }
   .switch input:checked + .switch-track::after { transform: translateX(15px); }
@@ -629,7 +628,7 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 12px;
-    gap: 10px;
+    gap: 12px;
   }
   .card-title { font-size: 14px; font-weight: 700; color: var(--text-strong); }
   .card-sub { font-size: 12px; color: var(--text-dim); }
@@ -637,16 +636,16 @@
   .gpu-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
-    gap: 14px;
+    gap: 16px;
   }
   .gpu-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 15px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: 12px;
     transition: border-color 0.15s ease, transform 0.15s ease;
   }
   .gpu-card:hover { border-color: var(--border-strong); }
@@ -661,29 +660,29 @@
     justify-content: space-between;
     gap: 8px;
   }
-  .gpu-name { font-size: 15px; font-weight: 700; color: var(--text-strong); }
-  .gpu-meta { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .gpu-name { font-size: 16px; font-weight: 700; color: var(--text-strong); }
+  .gpu-meta { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
   .gpu-stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
     background: var(--fill-deep);
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 8px 12px;
   }
-  .stat-k { font-size: 10.5px; color: var(--text-dim); }
-  .stat-v { font-size: 12.5px; font-weight: 700; font-family: var(--mono); color: var(--text); margin-top: 1px; }
+  .stat-k { font-size: 12px; color: var(--text-dim); }
+  .stat-v { font-size: 14px; font-weight: 700; font-family: var(--mono); color: var(--text); margin-top: 0; }
 
   .ticks-row {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 4px;
     height: 16px;
   }
   .tick {
     flex: 1;
     height: 10px;
-    border-radius: 2px;
+    border-radius: 8px;
     background: rgba(148, 163, 184, 0.14);
   }
   .tick.AVAILABLE { background: var(--emerald); height: 14px; }
@@ -702,7 +701,7 @@
   }
   .gpu-btns {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
 
   /* KPI Strip */
@@ -715,18 +714,18 @@
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 13px 15px;
+    padding: 12px 16px;
   }
-  .kpi-label { font-size: 11.5px; color: var(--text-dim); }
-  .kpi-value { font-size: 20px; font-weight: 700; font-family: var(--mono); color: var(--text-strong); margin-top: 4px; }
-  .kpi-foot { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+  .kpi-label { font-size: 12px; color: var(--text-dim); }
+  .kpi-value { font-size: 24px; font-weight: 700; font-family: var(--mono); color: var(--text-strong); margin-top: 4px; }
+  .kpi-foot { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
   /* Terminal Log Box */
   .log-box {
     background: var(--log-bg);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 14px;
+    border-radius: 12px;
+    padding: 12px 16px;
     font-family: var(--mono);
     font-size: 12px;
     line-height: 1.55;
@@ -739,14 +738,14 @@
   }
 
   /* Heatmap */
-  .hm-title { display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; }
+  .hm-title { display: flex; align-items: baseline; gap: 12px; font-size: 14px; }
   .hm-title b { color: var(--text); font-weight: 600; }
-  .hm-title span { font-size: 11.5px; color: var(--text-dim); }
-  .hm-more { margin-top: 16px; border-top: 1px dashed var(--border); padding-top: 10px; }
-  .hm-more summary { cursor: pointer; font-size: 12.5px; color: var(--text-muted); }
+  .hm-title span { font-size: 12px; color: var(--text-dim); }
+  .hm-more { margin-top: 16px; border-top: 1px dashed var(--border); padding-top: 12px; }
+  .hm-more summary { cursor: pointer; font-size: 14px; color: var(--text-muted); }
   .hm-more summary:hover { color: var(--text); }
   .run-target { display: inline-block; line-height: 1.6; font-size: 12px; color: var(--text-muted);
-                padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--fill-deep); }
+                padding: 8px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--fill-deep); }
   .run-target b { color: var(--text); }
   .run-target.ok { border-color: var(--emerald-border, rgba(16,185,129,.35)); }
   .run-target.busy { border-color: var(--amber-border, rgba(245,158,11,.4)); }
@@ -755,7 +754,7 @@
     display: grid;
     grid-template-columns: repeat(24, 1fr);
     gap: 4px;
-    margin-top: 10px;
+    margin-top: 12px;
   }
   .hm-cell {
     display: flex;
@@ -766,31 +765,31 @@
   .hm-bar {
     width: 100%;
     height: 44px;
-    border-radius: 5px;
+    border-radius: 8px;
     background: rgba(148, 163, 184, 0.1);
     border: 1px solid rgba(148, 163, 184, 0.08);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 10px;
+    font-size: 12px;
     font-family: var(--mono);
     color: var(--text-strong);
   }
-  .hm-hour { font-size: 10px; color: var(--text-dim); font-family: var(--mono); }
+  .hm-hour { font-size: 12px; color: var(--text-dim); font-family: var(--mono); }
 
   /* Table */
   .table-wrap {
     overflow-x: auto;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12.5px;
+    font-size: 14px;
   }
   th, td {
-    padding: 9px 11px;
+    padding: 8px 12px;
     text-align: left;
     border-bottom: 1px solid var(--border);
   }
@@ -798,7 +797,7 @@
     background: var(--fill-deeper);
     color: var(--text-muted);
     font-weight: 600;
-    font-size: 11.5px;
+    font-size: 12px;
   }
   tr:hover td { background: rgba(148, 163, 184, 0.04); }
   td.mono { font-family: var(--mono); font-size: 12px; }
@@ -823,63 +822,63 @@
   .prov-tile {
     background: var(--fill-deep);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 13px;
+    border-radius: 12px;
+    padding: 12px 12px;
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
   }
   .prov-tile.planned { opacity: 0.55; border-style: dashed; }
   .prov-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .prov-name { font-weight: 700; font-size: 13px; color: var(--text-strong); }
+  .prov-name { font-weight: 700; font-size: 14px; color: var(--text-strong); }
   .prov-big { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text-strong); }
-  .prov-big span { font-size: 11px; color: var(--text-dim); font-weight: 500; margin-left: 4px; }
-  .prov-line { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-muted); }
+  .prov-big span { font-size: 12px; color: var(--text-dim); font-weight: 500; margin-left: 4px; }
+  .prov-line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-muted); }
   .prov-line b { font-family: var(--mono); color: var(--text); font-weight: 600; }
-  .prov-err { font-size: 11.5px; color: var(--text-crimson); word-break: break-word; }
-  .prov-foot { font-size: 10.5px; color: var(--text-dim); }
+  .prov-err { font-size: 12px; color: var(--text-crimson); word-break: break-word; }
+  .prov-foot { font-size: 12px; color: var(--text-dim); }
   .meter { height: 7px; border-radius: 99px; background: rgba(148, 163, 184, 0.16); overflow: hidden; }
   .meter > i { display: block; height: 100%; background: var(--emerald); border-radius: 99px; }
   .meter > i.warn { background: var(--amber); }
   .meter > i.crit { background: var(--crimson); }
   /* Antigravity quota bars (v2.9.1, Antigravity Tools style) */
-  .agq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-  .agq { border: 1px solid var(--border); border-radius: 9px; padding: 6px 8px 0; background: var(--bg-card); overflow: hidden; min-width: 0; container-type: inline-size; }
+  .agq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .agq { border: 1px solid var(--border); border-radius: 12px; padding: 8px 8px 0; background: var(--bg-card); overflow: hidden; min-width: 0; container-type: inline-size; }
   .agq.wide { grid-column: 1 / -1; }
   .agq-grid.one { grid-template-columns: minmax(0, 1fr); }
-  .agq-row { display: flex; align-items: center; gap: 5px; font-size: 12px; min-width: 0; }
+  .agq-row { display: flex; align-items: center; gap: 4px; font-size: 12px; min-width: 0; }
   .agq-ico { width: 15px; height: 15px; flex-shrink: 0; }
   .agq-name { font-weight: 700; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 0; max-width: 62%; }
   .agq-amt { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--text); white-space: nowrap; }
-  .agq-meta { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .agq-win { font-size: 11px; font-weight: 700; color: var(--text-dim); white-space: nowrap; }
-  .agq-reset { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; white-space: nowrap; color: var(--text-blue); min-width: 0; overflow: hidden; }
+  .agq-meta { font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .agq-win { font-size: 12px; font-weight: 700; color: var(--text-dim); white-space: nowrap; }
+  .agq-reset { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; color: var(--text-blue); min-width: 0; overflow: hidden; }
   .agq-reset.soon { color: var(--text-amber); }
-  .agq-pct { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-emerald); }
+  .agq-pct { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-emerald); }
   .agq-pct.warn { color: var(--text-amber); }
   .agq-pct.crit { color: var(--text-crimson); }
-  .agq-bar { height: 4px; margin: 6px -8px 0; background: rgba(148, 163, 184, 0.18); }
+  .agq-bar { height: 4px; margin: 8px -8px 0; background: rgba(148, 163, 184, 0.18); }
   .agq-bar > i { display: block; height: 100%; background: var(--emerald); }
   .agq-bar > i.warn { background: var(--amber); }
   .agq-bar > i.crit { background: var(--crimson); }
   /* Narrow tiles: countdown / read time drop to a second line instead of squeezing the name */
   @container (max-width: 235px) {
-    .agq-row { flex-wrap: wrap; row-gap: 1px; }
-    .agq-reset, .agq-meta { order: 9; flex-basis: 100%; font-size: 11px; }
+    .agq-row { flex-wrap: wrap; row-gap: 0; }
+    .agq-reset, .agq-meta { order: 9; flex-basis: 100%; font-size: 12px; }
   }
-  .acct-stat .agq-bar { height: 3px; margin: 5px -8px -6px; }
+  .acct-stat .agq-bar { height: 3px; margin: 4px -8px -8px; }
   .bn-tile .agq-grid { margin-top: 0; }
   .proxy-result { font-size: 12px; font-family: var(--mono); color: var(--text-muted); }
   .form-title { font-weight: 600; color: var(--text); }
-  .form-desc { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .form-desc { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
   select, input[type="number"], input[type="text"] {
     background: var(--bg);
     color: var(--text);
     border: 1px solid var(--border-strong);
-    border-radius: 7px;
-    padding: 6px 10px;
-    font-size: 12.5px;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
     font-family: var(--sans);
     outline: none;
   }
@@ -897,13 +896,13 @@
     max-width: 360px;
   }
   .toast {
-    padding: 11px 14px;
-    border-radius: 10px;
+    padding: 12px 16px;
+    border-radius: 12px;
     background: var(--toast-bg);
     border: 1px solid var(--border-strong);
     box-shadow: var(--shadow);
     color: var(--text);
-    font-size: 12.5px;
+    font-size: 14px;
     animation: slideIn 0.2s ease;
   }
   .toast.emerald { border-color: var(--emerald-border); background: var(--toast-ok); }
@@ -917,54 +916,54 @@
   /* Benefits center + self-check */
   .bn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; grid-auto-flow: row dense; }
   .bn-tile.span2 { grid-column: span 2; }
-  .bn-tile { background: var(--fill-deep); border: 1px solid var(--border); border-radius: 10px; padding: 12px 13px;
-             display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .bn-tile { background: var(--fill-deep); border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px;
+             display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .bn-tile.planned { border-style: dashed; opacity: 0.7; }
   .bn-allow { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--text-strong); }
-  .bn-allow span { font-size: 11px; color: var(--text-dim); font-weight: 500; margin-left: 4px; font-family: var(--sans); }
+  .bn-allow span { font-size: 12px; color: var(--text-dim); font-weight: 500; margin-left: 4px; font-family: var(--sans); }
   .bn-live { font-size: 12px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
   .bn-live b { font-family: var(--mono); color: var(--text-strong); }
-  .bn-actions { display: flex; gap: 6px; margin-top: auto; }
+  .bn-actions { display: flex; gap: 8px; margin-top: auto; }
   .ag-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .ag-table th { text-align: left; color: var(--text-dim); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  .ag-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; }
+  .ag-table th { text-align: left; color: var(--text-dim); font-weight: 500; padding: 8px 8px; border-bottom: 1px solid var(--border); }
+  .ag-table td { padding: 8px 8px; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; }
   .ag-table td b { font-family: var(--mono); color: var(--text-strong); }
-  .ag-cell-sub { font-size: 10.5px; color: var(--text-dim); }
-  .sc-row { display: grid; grid-template-columns: 22px 190px 1fr; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .ag-cell-sub { font-size: 12px; color: var(--text-dim); }
+  .sc-row { display: grid; grid-template-columns: 22px 190px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); }
   .sc-row:last-child { border-bottom: none; }
   .sc-icon { font-size: 14px; line-height: 1.3; }
-  .sc-label { font-weight: 600; color: var(--text); font-size: 12.5px; }
+  .sc-label { font-weight: 600; color: var(--text); font-size: 14px; }
   .sc-detail { font-size: 12px; color: var(--text-muted); word-break: break-word; }
-  .sc-fix { font-size: 11.5px; color: var(--text-blue); margin-top: 3px; }
-  .info-banner { display: none; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px;
-                 border-radius: var(--radius); background: var(--amber-soft); border: 1px solid var(--amber-border); color: var(--text-amber); font-size: 12.5px; }
+  .sc-fix { font-size: 12px; color: var(--text-blue); margin-top: 4px; }
+  .info-banner { display: none; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+                 border-radius: var(--radius); background: var(--amber-soft); border: 1px solid var(--amber-border); color: var(--text-amber); font-size: 14px; }
   .info-banner.show { display: flex; }
 
   /* v2.8.2: settings tabs + About */
-  .set-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .set-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
   .set-pane { display: none; flex-direction: column; gap: 16px; }
   .set-pane.on { display: flex; }
-  .about-card { padding: 30px 26px; }
+  .about-card { padding: 32px 28px; }
   .about-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; margin-bottom: 24px; }
   .about-logo { width: 92px; height: 92px; border-radius: 24px; background: #ffffff;
                 display: flex; align-items: center; justify-content: center; border: 1px solid #dadce0; box-shadow: 0 10px 28px rgba(60, 64, 67, 0.18); }
-  .about-hero h2 { font-size: 26px; font-weight: 800; color: var(--text-strong); margin-top: 8px; }
-  .about-sub { font-size: 12.5px; color: var(--text-dim); }
-  .about-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
-  .about-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px; border-radius: 14px;
+  .about-hero h2 { font-size: 24px; font-weight: 700; color: var(--text-strong); margin-top: 8px; }
+  .about-sub { font-size: 14px; color: var(--text-dim); }
+  .about-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .about-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 12px; border-radius: 16px;
                 border: 1px solid var(--border); background: var(--bg-card); cursor: pointer; transition: border-color .15s; }
   .about-item:hover { border-color: var(--accent-border); }
-  .about-item span { font-size: 11px; color: var(--text-dim); letter-spacing: .5px; }
+  .about-item span { font-size: 12px; color: var(--text-dim); letter-spacing: .5px; }
   .about-item b { font-size: 14px; color: var(--text-strong); }
-  .ai-ico { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 19px;
+  .ai-ico { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px;
             background: color-mix(in srgb, var(--c) 12%, transparent); }
-  .about-donate { border-top: 1px solid var(--border); padding-top: 22px; text-align: center; }
-  .about-donate-title { font-weight: 600; color: var(--text); margin-bottom: 14px; }
+  .about-donate { border-top: 1px solid var(--border); padding-top: 24px; text-align: center; }
+  .about-donate-title { font-weight: 600; color: var(--text); margin-bottom: 16px; }
   .about-qrs { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
   .about-qrs figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .about-qrs img { width: 170px; height: 170px; border-radius: 12px; background: #fff; padding: 6px; border: 1px solid var(--border); }
-  .about-qrs figcaption { font-size: 12.5px; color: var(--text-muted); }
-  .about-foot { margin-top: 22px; text-align: center; font-size: 11.5px; color: var(--text-dim); }
+  .about-qrs img { width: 170px; height: 170px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--border); }
+  .about-qrs figcaption { font-size: 14px; color: var(--text-muted); }
+  .about-foot { margin-top: 24px; text-align: center; font-size: 12px; color: var(--text-dim); }
 
   /* v2.8: Colab sub-tabs and quota detail sections */
   .subtabs { display: none; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(148,163,184,.07);
@@ -973,118 +972,118 @@
   .colab-head { display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
   .colab-head.show { display: flex; }
   .colab-head .subtabs { margin-bottom: 0; }
-  .subtabs button { position: relative; border: none; background: none; color: var(--text-muted); font: inherit; font-size: 12.5px;
-                    padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+  .subtabs button { position: relative; border: none; background: none; color: var(--text-muted); font: inherit; font-size: 14px;
+                    padding: 8px 16px; border-radius: 999px; cursor: pointer; }
   .subtabs button:hover { color: var(--text); }
   .subtabs button.on { background: var(--bg-card-2); color: var(--text); font-weight: 600; }
-  .subtabs .nav-badge { margin-left: 6px; font-size: 10.5px; padding: 0 6px; border-radius: 99px; background: rgba(148,163,184,.18); }
-  .dt-stats { display: flex; gap: 28px; flex-wrap: wrap; margin: 4px 0 14px; }
-  .dt-stat span { display: block; font-size: 11.5px; color: var(--text-dim); margin-bottom: 2px; }
-  .dt-stat b { font-family: var(--mono); font-size: 20px; color: var(--text-strong); }
-  .dt-stat b small { font-size: 11.5px; color: var(--text-dim); font-weight: 500; margin-left: 3px; font-family: var(--sans); }
+  .subtabs .nav-badge { margin-left: 8px; font-size: 12px; padding: 0 8px; border-radius: 99px; background: rgba(148,163,184,.18); }
+  .dt-stats { display: flex; gap: 28px; flex-wrap: wrap; margin: 4px 0 16px; }
+  .dt-stat span { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 4px; }
+  .dt-stat b { font-family: var(--mono); font-size: 24px; color: var(--text-strong); }
+  .dt-stat b small { font-size: 12px; color: var(--text-dim); font-weight: 500; margin-left: 4px; font-family: var(--sans); }
   .dt-chart { width: 100%; height: 130px; display: block; }
-  .dt-axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-dim); margin-top: 2px; }
+  .dt-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dim); margin-top: 4px; }
   .dt-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
-  .dt-steps { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
-  .dt-step { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(148,163,184,.06); font-size: 12.5px; }
+  .dt-steps { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+  .dt-step { display: flex; align-items: center; gap: 12px; padding: 12px 12px; border-radius: 12px; background: rgba(148,163,184,.06); font-size: 14px; }
   .dt-step .n { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--text-blue); display: flex;
-                align-items: center; justify-content: center; font-weight: 700; font-size: 11.5px; flex-shrink: 0; }
+                align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex-shrink: 0; }
   .dt-step.done .n { background: var(--emerald-soft); color: var(--text-emerald); }
   .dt-step .t { flex: 1; }
-  .stack-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(148,163,184,.12); margin: 8px 0 10px; }
+  .stack-bar { display: flex; height: 14px; border-radius: 8px; overflow: hidden; background: rgba(148,163,184,.12); margin: 8px 0 12px; }
   .stack-bar i { display: block; height: 100%; }
-  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
-  .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; background: var(--c); }
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+  .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 8px; margin-right: 8px; background: var(--c); }
   .legend b { font-family: var(--mono); color: var(--text); margin-left: 4px; }
 
   /* One-click OAuth modal (v2.7) */
-  .oauth-tabs { display: flex; background: rgba(148,163,184,.08); border-radius: 10px; padding: 4px; margin: 4px 0 14px; }
-  .oauth-tabs span { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-size: 12.5px; color: var(--text-dim); }
+  .oauth-tabs { display: flex; background: rgba(148,163,184,.08); border-radius: 12px; padding: 4px; margin: 4px 0 16px; }
+  .oauth-tabs span { flex: 1; text-align: center; padding: 8px 0; border-radius: 8px; font-size: 14px; color: var(--text-dim); }
   .oauth-tabs span.on { background: rgba(59,130,246,.18); color: var(--text-blue); font-weight: 600; }
-  .oauth-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 10px 0 14px; }
+  .oauth-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 12px 0 16px; }
   .oauth-hero .ring { width: 74px; height: 74px; border-radius: 50%; background: rgba(59,130,246,.14); display: flex;
-                      align-items: center; justify-content: center; font-size: 34px; }
+                      align-items: center; justify-content: center; font-size: 32px; }
   .oauth-hero .ring.spin { animation: gamPulse 1.6s ease-in-out infinite; }
   @keyframes gamPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(59,130,246,.35); } 50% { box-shadow: 0 0 0 12px rgba(59,130,246,0); } }
-  .oauth-hero b { font-size: 15px; color: var(--text); }
-  .oauth-hero p { margin: 0; font-size: 12.5px; color: var(--text-muted); max-width: 380px; line-height: 1.6; }
-  .oauth-main { width: 100%; padding: 12px 0; font-size: 14.5px; font-weight: 600; border-radius: 10px; }
-  .oauth-linklbl { font-size: 11.5px; color: var(--text-dim); margin: 12px 0 6px; }
-  .oauth-link { display: flex; align-items: center; gap: 8px; border: 1px dashed var(--border); border-radius: 9px; padding: 8px 10px; }
-  .oauth-link code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--text-muted); }
-  .oauth-ghost { width: 100%; margin-top: 10px; padding: 10px 0; border-radius: 10px; }
+  .oauth-hero b { font-size: 16px; color: var(--text); }
+  .oauth-hero p { margin: 0; font-size: 14px; color: var(--text-muted); max-width: 380px; line-height: 1.6; }
+  .oauth-main { width: 100%; padding: 12px 0; font-size: 14px; font-weight: 600; border-radius: 12px; }
+  .oauth-linklbl { font-size: 12px; color: var(--text-dim); margin: 12px 0 8px; }
+  .oauth-link { display: flex; align-items: center; gap: 8px; border: 1px dashed var(--border); border-radius: 12px; padding: 8px 12px; }
+  .oauth-link code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+  .oauth-ghost { width: 100%; margin-top: 12px; padding: 12px 0; border-radius: 12px; }
   details.oauth-manual { margin-top: 12px; font-size: 12px; color: var(--text-muted); }
   details.oauth-manual summary { cursor: pointer; color: var(--text-dim); }
 
   /* Overview (v2.6) */
-  .ov-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .ov-hero h2 { margin: 0; font-size: 17px; color: var(--text); }
+  .ov-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .ov-hero h2 { margin: 0; font-size: 18px; color: var(--text); }
   .ov-hero .ov-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-  .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 14px; margin-bottom: 26px; }
-  .ov-card { background: var(--bg-card); border: 1px solid transparent; border-radius: 16px; padding: 20px 20px 18px;
+  .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .ov-card { background: var(--bg-card); border: 1px solid transparent; border-radius: 16px; padding: 20px 20px 20px;
              display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: border-color .15s, background .15s; min-height: 150px; }
   .ov-card:hover { border-color: var(--border-strong); background: var(--bg-card-2); }
-  .ov-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 2px; }
-  .ov-caption { font-size: 12.5px; color: var(--text-dim); }
+  .ov-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .ov-caption { font-size: 14px; color: var(--text-dim); }
   .ov-caption b { color: var(--text-muted); font-weight: 600; }
-  .ov-section-title { font-size: 13px; font-weight: 600; color: var(--text-muted); margin: 0 2px 10px; }
+  .ov-section-title { font-size: 14px; font-weight: 600; color: var(--text-muted); margin: 0 4px 12px; }
   .ov-head { display: flex; align-items: center; gap: 8px; }
   .ov-icon { font-size: 18px; }
-  .ov-name { font-weight: 500; color: var(--text-muted); font-size: 12.5px; flex: 1; }
-  .ov-big { font-family: var(--mono); font-size: 30px; font-weight: 700; color: var(--text-strong); line-height: 1.15; margin-top: 4px; }
+  .ov-name { font-weight: 500; color: var(--text-muted); font-size: 14px; flex: 1; }
+  .ov-big { font-family: var(--mono); font-size: 32px; font-weight: 700; color: var(--text-strong); line-height: 1.15; margin-top: 4px; }
   .ov-big span { font-size: 12px; color: var(--text-dim); font-weight: 500; margin-left: 4px; font-family: var(--sans); }
-  .ov-big.dim { font-size: 17px; color: var(--text-muted); font-family: var(--sans); font-weight: 600; }
-  .ov-big.msg { font-size: 13.5px; line-height: 1.45; }
-  .ov-meter { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; }
+  .ov-big.dim { font-size: 18px; color: var(--text-muted); font-family: var(--sans); font-weight: 600; }
+  .ov-big.msg { font-size: 14px; line-height: 1.45; }
+  .ov-meter { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; }
   .ov-meter .meter { flex: 1; }
-  .ov-meter b { font-size: 11.5px; font-weight: 700; color: var(--text-emerald); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+  .ov-meter b { font-size: 12px; font-weight: 700; color: var(--text-emerald); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
   .ov-meter b.warn { color: var(--text-amber); }
   .ov-meter b.crit { color: var(--text-crimson); }
   .ov-line { font-size: 12px; color: var(--text-muted); }
-  .ov-foot { font-size: 11px; color: var(--text-dim); margin-top: auto; }
-  .ov-bars { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 11.5px; color: var(--text-muted); }
+  .ov-foot { font-size: 12px; color: var(--text-dim); margin-top: auto; }
+  .ov-bars { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--text-muted); }
   .ov-bars b { font-family: var(--mono); color: var(--text-strong); font-weight: 600; text-align: right; }
   .todo-list { display: flex; flex-direction: column; gap: 8px; }
-  .todo-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid transparent;
-               background: var(--bg-card); font-size: 12.5px; color: var(--text); }
+  .todo-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid transparent;
+               background: var(--bg-card); font-size: 14px; color: var(--text); }
   .todo-item .todo-txt { flex: 1; min-width: 0; }
   .todo-item.warn { border-color: var(--amber-border); background: var(--amber-soft); }
   .todo-item.crit { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
-  .mini-rows { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 11.5px; color: var(--text-dim); margin: 6px 0 4px; }
+  .mini-rows { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; color: var(--text-dim); margin: 8px 0 4px; }
   .mini-rows b { font-family: var(--mono); color: var(--text-strong); text-align: right; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .colab-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .colab-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
   .colab-bar .spacer { flex: 1; }
-  .set-section { font-size: 11px; font-weight: 600; letter-spacing: .8px; color: var(--text-dim); margin: 18px 2px 8px; }
+  .set-section { font-size: 12px; font-weight: 600; letter-spacing: .8px; color: var(--text-dim); margin: 20px 4px 8px; }
   .set-section:first-child { margin-top: 0; }
-  .bn-other { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-  .bn-other-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-muted); padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .bn-other { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .bn-other-row { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-muted); padding: 8px 0; border-bottom: 1px solid var(--border); }
   .bn-other-row:last-child { border-bottom: none; }
   .bn-other-row b { color: var(--text); font-weight: 600; min-width: 210px; }
-  details.bn-details summary { cursor: pointer; font-weight: 600; color: var(--text); font-size: 13px; }
+  details.bn-details summary { cursor: pointer; font-weight: 600; color: var(--text); font-size: 14px; }
 
   /* Colab session manager */
   .sess-acct { margin-bottom: 16px; }
-  .sess-acct-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 12.5px; color: var(--text-muted); }
-  .sess-acct-head b { color: var(--text); font-size: 13px; }
-  .sess-acct .agq-grid { max-width: 560px; margin: 0 0 10px; }
+  .sess-acct-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 14px; color: var(--text-muted); }
+  .sess-acct-head b { color: var(--text); font-size: 14px; }
+  .sess-acct .agq-grid { max-width: 560px; margin: 0 0 12px; }
   .sess-burn { color: var(--text-muted); }
   .sess-burn.warn { color: var(--text-amber); font-weight: 600; }
   .sess-burn.crit { color: var(--text-crimson); font-weight: 600; }
   .sess-actions { display: flex; gap: 4px; flex-wrap: wrap; }
-  .sess-actions .btn { padding: 4px 8px; font-size: 11.5px; }
-  .sess-create { display: none; gap: 10px; align-items: flex-end; flex-wrap: wrap; padding: 12px; margin-bottom: 14px;
-                 border: 1px dashed var(--border); border-radius: 10px; }
+  .sess-actions .btn { padding: 4px 8px; font-size: 12px; }
+  .sess-create { display: none; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 12px; margin-bottom: 16px;
+                 border: 1px dashed var(--border); border-radius: 12px; }
   .sess-create.show { display: flex; }
   .sess-create label { font-size: 12px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
-  .sess-sub { font-size: 10.5px; color: var(--text-dim); }
+  .sess-sub { font-size: 12px; color: var(--text-dim); }
 
   /* Accounts Hub */
   .acct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; }
   .acct-card {
     background: var(--fill-deep);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 13px 14px;
+    border-radius: 12px;
+    padding: 12px 16px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1096,20 +1095,20 @@
   .acct-dot.blue { background: #60a5fa; } .acct-dot.emerald { background: #34d399; }
   .acct-dot.amber { background: #fbbf24; } .acct-dot.crimson { background: #f87171; }
   .acct-dot.violet { background: #a78bfa; } .acct-dot.slate { background: #cbd5e1; }
-  .acct-title { font-weight: 700; color: var(--text-strong); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .acct-sub { font-size: 11.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .acct-badges { display: flex; flex-wrap: wrap; gap: 5px; }
-  .acct-badges .pill { padding: 1px 7px; font-size: 10.5px; }
-  .acct-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .acct-stat { background: rgba(148, 163, 184, 0.06); border-radius: 7px; padding: 6px 8px; min-width: 0; overflow: hidden; }
-  .acct-stat b { display: block; font-family: var(--mono); font-size: 13px; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .acct-stat span { font-size: 10.5px; color: var(--text-dim); }
-  .acct-note { font-size: 11.5px; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; }
-  .acct-note.web-line { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; white-space: normal; }
-  .web-line .web-btns { display: flex; gap: 6px; margin-left: auto; }
-  .acct-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-  .acct-agg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--text-muted);
-              margin: -4px 0 12px; padding: 8px 10px; border-radius: 8px; background: rgba(148, 163, 184, 0.06); }
+  .acct-title { font-weight: 700; color: var(--text-strong); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acct-sub { font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acct-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+  .acct-badges .pill { padding: 0 8px; font-size: 12px; }
+  .acct-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .acct-stat { background: rgba(148, 163, 184, 0.06); border-radius: 8px; padding: 8px 8px; min-width: 0; overflow: hidden; }
+  .acct-stat b { display: block; font-family: var(--mono); font-size: 14px; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-stat span { font-size: 12px; color: var(--text-dim); }
+  .acct-note { font-size: 12px; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; }
+  .acct-note.web-line { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; white-space: normal; }
+  .web-line .web-btns { display: flex; gap: 8px; margin-left: auto; }
+  .acct-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .acct-agg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 12px; color: var(--text-muted);
+              margin: -4px 0 12px; padding: 8px 12px; border-radius: 8px; background: rgba(148, 163, 184, 0.06); }
   .acct-agg b { font-family: var(--mono); color: var(--text-strong); }
   .acct-agg a { color: var(--text-blue); cursor: pointer; margin-left: auto; text-decoration: none; }
   .acct-mini { cursor: pointer; }
@@ -1122,28 +1121,193 @@
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
-    padding: 18px 20px;
+    padding: 20px 20px;
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
-  .modal h3 { margin: 0; font-size: 15px; color: var(--text-strong); }
-  .modal p { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.6; }
-  .modal label.fld { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-muted); }
+  .modal h3 { margin: 0; font-size: 16px; color: var(--text-strong); }
+  .modal p { margin: 0; font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+  .modal label.fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
   .modal input[type="text"], .modal textarea, .modal select { width: 100%; box-sizing: border-box; }
   textarea {
-    background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 7px;
-    padding: 6px 10px; font-size: 12.5px; font-family: var(--sans); outline: none; resize: vertical;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px;
+    padding: 8px 12px; font-size: 14px; font-family: var(--sans); outline: none; resize: vertical;
   }
-  .oauth-url { font-family: var(--mono); font-size: 11px; word-break: break-all; background: var(--bg); border: 1px solid var(--border);
-               border-radius: 7px; padding: 8px; max-height: 84px; overflow: auto; color: var(--text-muted); user-select: all; }
-  .modal-steps { display: flex; gap: 6px; flex-wrap: wrap; }
-  .modal-steps .pill { padding: 1px 8px; font-size: 10.5px; }
+  .oauth-url { font-family: var(--mono); font-size: 12px; word-break: break-all; background: var(--bg); border: 1px solid var(--border);
+               border-radius: 8px; padding: 8px; max-height: 84px; overflow: auto; color: var(--text-muted); user-select: all; }
+  .modal-steps { display: flex; gap: 8px; flex-wrap: wrap; }
+  .modal-steps .pill { padding: 0 8px; font-size: 12px; }
   .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .modal-err { font-size: 12px; color: var(--text-crimson); word-break: break-word; }
 
   @media (max-width: 960px) {
     .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ===== DESIGN spec layer (preview) =====
+     Layout: one box level only; hierarchy from spacing and weight, not frames or lines.
+     Type: Geist, headings 18/700, body 14/400–500, meta 12 (dense-dashboard exception).
+     Grid: every spacing a multiple of 4px. Radius: 8 (controls) / 16 (cards) / 24 (dialogs); pills and dots fully round.
+     Motion: one easing (--ease), 120 / 200 / 300 ms, opacity/transform/colour only. */
+  html, body { font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }
+  b, strong { font-weight: 600; }
+  .page-title { font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+  .card-title { font-size: 16px; font-weight: 600; }
+  .hold-title, .modal h3, .ov-hero h2 { font-size: 18px; font-weight: 700; }
+  .about-hero h2 { font-weight: 700; }
+  .hold-countdown-val, .agq-pct { font-weight: 700; }
+  .ov-big, .kpi-value, .dt-stat b, .prov-big, .acct-ccu, .bn-allow { font-weight: 600; letter-spacing: -0.4px; }
+  .ov-section-title, .set-section { font-size: 14px; font-weight: 600; color: var(--text-strong); letter-spacing: 0; margin-bottom: 12px; }
+
+  /* Icons: 24px transparent frame, 1.5px stroke */
+  .ic { width: 24px; height: 24px; display: block; flex: none; }
+  .ic-sm { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; flex: none; }
+  .topnav .nav-item .ni { display: inline-flex; font-size: 0; }
+
+  /* App bar: blends into the page; no rule underneath */
+  .appbar { height: 72px; padding: 0 32px; background: var(--bg); border-bottom: 0; box-shadow: none; }
+  .brand-icon, .about-logo { box-shadow: none; }
+  .brand-icon { border: 1px solid var(--border); }
+  .topnav-inner, :root[data-theme="light"] .topnav-inner { background: var(--bg-card); border: 0; padding: 4px; gap: 4px; }
+  .topnav .nav-item { padding: 8px 12px; color: var(--text-muted); }
+  .topnav .nav-item:hover { background: var(--bg-card-2); color: var(--text-strong); }
+  .topnav .nav-item.active { background: var(--nav-active-bg); color: var(--nav-active-fg); }
+  .topnav .nav-item .nl { font-size: 14px; font-weight: 500; }
+  .topnav .nav-item .nav-badge { height: 16px; line-height: 16px; min-width: 16px; font-size: 12px; padding: 0 4px; }
+  .nav-sep { display: none; }
+  .icon-btn, .quota-chip, :root[data-theme="light"] .icon-btn, :root[data-theme="light"] .quota-chip {
+    background: var(--bg-card); border: 0; color: var(--text-strong); }
+  .icon-btn { width: 40px; height: 40px; }
+  .quota-chip { height: 40px; padding: 0 16px; }
+  .icon-btn:hover, :root[data-theme="light"] .icon-btn:hover, .quota-chip:hover { background: var(--bg-card-2); }
+  .status-dot, .status-dot.holding, .status-dot.probing, .status-dot.error { box-shadow: none; }
+  .mini-panel { border: 0; border-radius: 16px; padding: 20px; top: 48px; }
+
+  /* Page frame: 1.5x whitespace */
+  .topbar { padding: 32px 48px 8px; }
+  .content-scroll { padding: 24px 48px 48px; }
+  .view { gap: 24px; }
+
+  /* Surfaces: white on light grey, no border, no shadow */
+  .card, .kpi-card, .gpu-card, .ov-card, .acct-card, .bn-tile, .prov-tile, .todo-item, .policy-bar, .hold-hero,
+  :root[data-theme="light"] .card, :root[data-theme="light"] .ov-card, :root[data-theme="light"] .kpi-card,
+  :root[data-theme="light"] .gpu-card, :root[data-theme="light"] .acct-card, :root[data-theme="light"] .todo-item,
+  :root[data-theme="light"] .bn-tile, :root[data-theme="light"] .prov-tile {
+    background: var(--bg-card); border: 0; box-shadow: none; border-radius: var(--radius); }
+  .card { padding: 24px; }
+  .card-header { margin-bottom: 20px; gap: 12px; }
+  .kpi-grid { gap: 16px; }
+  .kpi-card { padding: 20px 24px; }
+  .kpi-label { color: var(--text-muted); }
+  .gpu-grid, .acct-grid, .bn-grid, .prov-grid, .ov-grid { gap: 16px; }
+  .gpu-card, .acct-card, .bn-tile, .prov-tile { padding: 20px; gap: 12px; }
+  .ov-card { padding: 24px; gap: 8px; }
+  .ov-card:hover { background: var(--bg-card); box-shadow: 0 0 0 1px var(--border-strong); }
+  .policy-bar { padding: 16px 24px; }
+  .bn-tile.planned, .prov-tile.planned { border: 1px dashed var(--border-strong); background: transparent; }
+
+  /* One box level: a card that only wraps a grid of tiles becomes plain page space */
+  :root[data-theme] .card:has(.acct-grid), :root[data-theme] .card:has(.bn-grid),
+  :root[data-theme] .card:has(.prov-grid), :root[data-theme] .card:has(.gpu-grid) { background: transparent; padding: 0; }
+
+  /* Boxes inside boxes become plain groups */
+  .gpu-stats, .acct-stat, .agq, .hold-drive-row, .dt-step, .acct-agg, .run-target, .hold-countdown-box, .table-wrap,
+  .oauth-link, .sess-create, .about-item, .seg-group, .subtabs { background: transparent; border: 0; box-shadow: none; }
+  .gpu-stats, .acct-stat { padding: 0; }
+  .acct-stats { gap: 12px; }
+  .agq { padding: 0; border-radius: 0; }
+  .agq-grid { gap: 12px 24px; }
+  .agq-bar, .acct-stat .agq-bar { margin: 8px 0 0; height: 4px; border-radius: 99px; overflow: hidden; }
+  .hold-countdown-box { padding: 0; min-width: 0; }
+  .hold-drive-row, .dt-step, .run-target { padding: 0; }
+  .acct-agg { padding: 0; margin: 0 0 16px; }
+  .gpu-toggles { border-top: 0; padding-top: 0; }
+  .brand, .hm-more, .about-donate { border: 0; }
+  .form-row, .sc-row, .bn-other-row { border-bottom: 0; }
+  .form-row { padding: 16px 0; }
+  .gpu-card.available { box-shadow: inset 0 0 0 1px var(--emerald-border); }
+  .gpu-card.locked { box-shadow: inset 0 0 0 1px var(--amber-border); }
+  .gpu-card.probing { box-shadow: inset 0 0 0 1px var(--accent-border); }
+  .acct-card.current { box-shadow: inset 0 0 0 1px var(--accent-border); }
+  .hm-bar { border: 0; border-radius: 8px; }
+  .todo-item.warn, .todo-item.crit { border: 0; }
+  .todo-item.warn { background: var(--amber-soft); }
+  .todo-item.crit { background: var(--crimson-soft); }
+  .critical-banner, .info-banner { border: 0; }
+  .hold-hero, .hold-hero.job-mode { background: var(--bg-card); border: 0; padding: 24px; }
+
+  /* Segmented controls and sub-tabs: neutral, the active segment is the only fill */
+  .seg-group, .subtabs { background: var(--bg-card-2); padding: 4px; gap: 4px; }
+  .seg-btn.active { background: var(--bg-card); color: var(--text-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+  .seg-btn.active-amber, :root[data-theme="light"] .seg-btn.active-amber { background: var(--amber); color: #ffffff; }
+  .subtabs button.on { background: var(--bg-card); color: var(--text-strong); }
+
+  /* Tables: header is quiet text, rows keep a hairline */
+  th { background: transparent; color: var(--text-muted); font-weight: 500; }
+  th, td { padding: 12px 12px; }
+  tr:hover td { background: var(--bg-card-2); }
+
+  /* Buttons: one accent; everything else neutral */
+  .btn { border: 0; border-radius: 8px; background: var(--bg-card-2); color: var(--text-strong); font-weight: 500;
+         padding: 8px 16px; transition: background-color 120ms var(--ease), color 120ms var(--ease); }
+  .btn-sm { padding: 4px 12px; }
+  .btn:hover:not(:disabled) { background: var(--bg-hover); }
+  .btn-primary, .btn-primary:hover:not(:disabled) { background: var(--accent); color: #ffffff; filter: none; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-emerald, .btn-emerald:hover:not(:disabled) { background: var(--text-strong); color: var(--bg-card); filter: none; }
+  .btn-amber, .btn-amber:hover:not(:disabled) { background: var(--amber-soft); color: var(--text-amber); }
+  .btn-danger { background: transparent; color: var(--text-crimson); }
+  .btn-danger:hover:not(:disabled) { background: var(--crimson-soft); color: var(--text-crimson); }
+
+  /* Pills: no outline; colour only where it marks state */
+  .pill { border: 0; background: var(--bg-card-2); font-weight: 500; }
+  .pill.emerald, .pill.amber, .pill.crimson, .pill.blue { border: 0; }
+
+  /* Inputs */
+  select, input[type="number"], input[type="text"], textarea { background: var(--bg-card-2); border: 1px solid transparent; border-radius: 8px; padding: 8px 12px; }
+  .view-acct select { border: 0; background-color: var(--bg-card); border-radius: 99px; }
+  select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+
+  /* Floating layers */
+  .modal { border: 0; border-radius: 24px; padding: 24px; gap: 16px; box-shadow: var(--shadow); }
+  .toast, .toast.emerald, .toast.amber, .toast.crimson { border: 0; border-radius: 12px; padding: 12px 16px; }
+  .toast.emerald { box-shadow: inset 4px 0 0 var(--emerald), var(--shadow); }
+  .toast.amber { box-shadow: inset 4px 0 0 var(--amber), var(--shadow); }
+  .toast.crimson { box-shadow: inset 4px 0 0 var(--crimson), var(--shadow); }
+  .toast-stack { right: 24px; bottom: 24px; }
+  .log-box { border: 0; border-radius: 12px; padding: 16px; }
+
+  /* No explanatory subtitles under headings (status lines that JS rewrites stay) */
+  .card-header .card-sub:not(#sessSub):not(#scSub), .ov-hero .ov-sub { display: none; }
+
+  /* Line icons in place of emoji */
+  .ov-icon { display: inline-flex; color: var(--text-muted); }
+  .ov-icon .ic { width: 20px; height: 20px; }
+  .ai-ico { color: var(--text-strong); background: var(--bg-card-2); }
+  .oauth-hero .ring { color: var(--accent); background: var(--accent-soft); }
+  .oauth-hero .ring .ic { width: 32px; height: 32px; }
+  .btn .ic-sm { vertical-align: 0; }
+  .sc-icon { display: flex; align-items: center; height: 20px; }
+  .sc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+  .sc-dot.emerald { background: var(--emerald); }
+  .sc-dot.amber { background: var(--amber); }
+  .sc-dot.crimson { background: var(--crimson); }
+
+  /* Show secondary controls by intent */
+  @media (hover: hover) {
+    .acct-actions, .gpu-btns, .bn-actions { opacity: 0; transition: opacity 200ms var(--ease); }
+    .acct-card:hover .acct-actions, .acct-card:focus-within .acct-actions,
+    .gpu-card:hover .gpu-btns, .gpu-card:focus-within .gpu-btns,
+    .bn-tile:hover .bn-actions, .bn-tile:focus-within .bn-actions { opacity: 1; }
+  }
+
+  /* Motion: specific properties, one curve; respect reduced motion */
+  .nav-item, .seg-btn, .subtabs button { transition: background-color 120ms var(--ease), color 120ms var(--ease); }
+  .gpu-card, .ov-card { transition: box-shadow 200ms var(--ease), background-color 200ms var(--ease); }
+  .toast { animation: slideIn 200ms var(--ease); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
 </style>
 </head>
@@ -1166,45 +1330,45 @@
 
     <nav class="topnav"><div class="topnav-inner">
       <div class="nav-item active" data-view="overview" title="总览">
-        <span class="ni">🏠</span><span class="nl">总览</span><span id="navTodoBadge" class="nav-badge amber" style="display:none;"></span>
+        <span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/></svg></span><span class="nl">总览</span><span id="navTodoBadge" class="nav-badge amber" style="display:none;"></span>
       </div>
       <div class="nav-item" data-view="accounts" title="账号管理">
-        <span class="ni">👤</span><span class="nl">账号管理</span><span id="navAcctBadge" class="nav-badge" style="display:none;"></span>
+        <span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.1-3.4 3.8-5.2 7-5.2s5.9 1.8 7 5.2"/></svg></span><span class="nl">账号管理</span><span id="navAcctBadge" class="nav-badge" style="display:none;"></span>
       </div>
       <span class="nav-sep"></span>
       <div class="nav-item" data-view="colab" title="Colab 算力">
-        <span class="ni">⚡</span><span class="nl">Colab</span><span id="navHoldBadge" class="nav-badge amber" style="display:none;">占卡中</span>
+        <span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3.5 5.5 13.5H11l-1 7 7.5-10H12z"/></svg></span><span class="nl">Colab</span><span id="navHoldBadge" class="nav-badge amber" style="display:none;">占卡中</span>
       </div>
       <span class="nav-sep"></span>
       <div class="nav-item" data-view="benefits" title="权益明细">
-        <span class="ni">🎁</span><span class="nl">权益明细</span>
+        <span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8.5" width="16" height="4" rx="1"/><path d="M5.5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-6.5M12 8.5v12M12 8.5C10.8 5.2 7.5 4.8 7.5 6.8 7.5 8 9.5 8.5 12 8.5zM12 8.5c1.2-3.3 4.5-3.7 4.5-1.7 0 1.2-2 1.7-4.5 1.7z"/></svg></span><span class="nl">权益明细</span>
       </div>
       <span class="nav-sep"></span>
       <div class="nav-item" data-view="selfcheck" title="环境自检">
-        <span class="ni">🩺</span><span class="nl">环境自检</span><span id="navCheckBadge" class="nav-badge amber" style="display:none;"></span>
+        <span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12h3.5l2.5-6 5 12 2.5-6h3.5"/></svg></span><span class="nl">环境自检</span><span id="navCheckBadge" class="nav-badge amber" style="display:none;"></span>
       </div>
       <div class="nav-item" data-view="settings" title="设置">
-        <span class="ni">⚙️</span><span class="nl">设置</span>
+        <span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9"/><circle cx="15" cy="7.5" r="2"/><circle cx="9" cy="16.5" r="2"/></svg></span><span class="nl">设置</span>
       </div>
     </div></nav>
     <div class="appbar-right">
       <div class="quota-chip" onclick="toggleMiniPanel(event)" title="本月额度摘要">
-        <span>⚡</span><b><span id="acctBalance">--</span></b><span>CCU</span>
-        <span id="acctVmBadge" class="pill qc-vm" style="padding:1px 7px;font-size:10.5px;">0 VM</span>
+        <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3.5 5.5 13.5H11l-1 7 7.5-10H12z"/></svg><b><span id="acctBalance">--</span></b><span>CCU</span>
+        <span id="acctVmBadge" class="pill qc-vm" style="padding:0 8px;font-size:12px;">0 VM</span>
         <div id="miniPanel" class="mini-panel" onclick="event.stopPropagation()">
           <div class="acct-mini-top"><span id="acctName">账号加载中...</span><a style="cursor:pointer;color:var(--text-blue);" onclick="switchView('overview'); toggleMiniPanel()">打开总览 →</a></div>
           <div class="mini-rows">
-            <span>🎬 Flow</span><b id="miniFlow">--</b>
-            <span>☁️ 赠金</span><b id="miniGcp">--</b>
-            <span>💾 云盘</span><b id="miniDrive">--</b>
-            <span>🛸 反重力</span><b id="miniAg">--</b>
+            <span>Flow</span><b id="miniFlow">--</b>
+            <span>赠金</span><b id="miniGcp">--</b>
+            <span>云盘</span><b id="miniDrive">--</b>
+            <span>反重力</span><b id="miniAg">--</b>
           </div>
           <div class="acct-meta"><span id="acctRate">0.00 CCU/hr</span><span id="acctDelta">本次 -0.00</span></div>
         </div>
       </div>
-      <button id="btnTheme" class="icon-btn" onclick="toggleTheme()" title="切换浅色 / 深色">🌙</button>
-      <button class="icon-btn" onclick="refreshAllQuotas()" title="刷新全部额度">🔄</button>
-      <button id="btnMinTray" class="icon-btn" style="display:none;" onclick="minimizeToTray()" title="最小化到托盘">🗕</button>
+      <button id="btnTheme" class="icon-btn" onclick="toggleTheme()" title="切换浅色 / 深色"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></svg></button>
+      <button class="icon-btn" onclick="refreshAllQuotas()" title="刷新全部额度"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11A7.5 7.5 0 0 0 6 6.8L4.5 8.5M4.5 4.5v4h4M4.5 13A7.5 7.5 0 0 0 18 17.2l1.5-1.7M19.5 19.5v-4h-4"/></svg></button>
+      <button id="btnMinTray" class="icon-btn" style="display:none;" onclick="minimizeToTray()" title="最小化到托盘"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
     </div>
   </header>
 
@@ -1214,7 +1378,7 @@
       <div class="topbar-left">
         <div id="topbarTitle" class="page-title">总览</div>
         <span id="topAcctPill" class="pill" style="display:none;cursor:pointer;" onclick="switchView('accounts')"></span>
-        <span id="topReadonlyPill" class="pill blue" style="display:none;" title="后端以 --no-probe 启动：禁用探测与抢卡">👁 只读模式</span>
+        <span id="topReadonlyPill" class="pill blue" style="display:none;" title="后端以 --no-probe 启动：禁用探测与抢卡">只读模式</span>
       </div>
       <div class="topbar-right"><span id="ovAcctSwitch"></span></div>
     </header>
@@ -1222,12 +1386,12 @@
     <div class="content-scroll">
       <div id="colabHead" class="colab-head">
         <div id="colabTabs" class="subtabs show">
-          <button data-sub="dashboard" onclick="switchView('dashboard')">⚡ 抢卡与锁卡</button>
-          <button data-sub="sessions" onclick="switchView('sessions')">☁️ 会话<span id="navSessBadge" class="nav-badge" style="display:none;"></span></button>
-          <button data-sub="runner" onclick="switchView('runner')">⌨ 运行命令</button>
-          <button data-sub="stats" onclick="switchView('stats')">📊 探测统计</button>
+          <button data-sub="dashboard" onclick="switchView('dashboard')">抢卡与锁卡</button>
+          <button data-sub="sessions" onclick="switchView('sessions')">会话<span id="navSessBadge" class="nav-badge" style="display:none;"></span></button>
+          <button data-sub="runner" onclick="switchView('runner')">运行命令</button>
+          <button data-sub="stats" onclick="switchView('stats')">探测统计</button>
         </div>
-        <button class="btn btn-danger btn-sm" onclick="emergencyStopAll()" title="一键强杀全部 GPU：关闭占卡账号与当前账号下的全部 Colab 实例（含孤儿实例）">🛑 一键强杀</button>
+        <button class="btn btn-danger btn-sm" onclick="emergencyStopAll()" title="一键强杀全部 GPU：关闭占卡账号与当前账号下的全部 Colab 实例（含孤儿实例）">一键强杀</button>
       </div>
       <!-- Critical Alert -->
       <div id="checkBanner" class="info-banner">
@@ -1238,7 +1402,7 @@
         </span>
       </div>
       <div id="criticalBanner" class="critical-banner">
-        <span id="criticalText">⚠️ 检测到异常残留实例！</span>
+        <span id="criticalText">检测到异常残留实例！</span>
         <button class="btn btn-danger btn-sm" onclick="emergencyStopAll()">立即强制清理</button>
       </div>
 
@@ -1246,7 +1410,7 @@
       <section id="view-overview" class="view active">
         <div class="ov-top"><span class="ov-caption">本月额度 · <b id="ovAcct">-</b></span></div>
         <div id="ovCards" class="ov-grid"><div class="card-sub">加载中...</div></div>
-        <div id="acctAgg" class="acct-agg" style="display:none;margin-bottom:22px;"></div>
+        <div id="acctAgg" class="acct-agg" style="display:none;margin-bottom:24px;"></div>
         <div id="ovTodoWrap" style="display:none;">
           <div class="ov-section-title">需要处理</div>
           <div id="ovTodo" class="todo-list"></div>
@@ -1259,15 +1423,15 @@
           <span id="topModePill" class="pill amber">命中即占卡 · 15m</span>
           <span id="topNextPill" class="pill">下次探测 --</span>
           <span class="spacer"></span>
-          <button id="btnProbeNow" class="btn btn-primary btn-sm" onclick="probeNow()">🔍 立即探测</button>
-          <button id="btnTogglePause" class="btn btn-sm" onclick="togglePause()">⏸ 暂停监控</button>
+          <button id="btnProbeNow" class="btn btn-primary btn-sm" onclick="probeNow()">立即探测</button>
+          <button id="btnTogglePause" class="btn btn-sm" onclick="togglePause()">暂停监控</button>
         </div>
         <!-- Active Hold Hero Banner -->
         <div id="holdHero" class="hold-hero">
           <div class="hold-hero-top">
             <div class="hold-title-block">
               <div class="hold-title">
-                <span id="holdStateTag" class="pill amber">🔒 已锁卡 · 待认领</span>
+                <span id="holdStateTag" class="pill amber">已锁卡 · 待认领</span>
                 <span id="holdGpuTitle">A100</span>
               </div>
               <div id="holdEndpointSub" class="hold-sub">会话: - · 显卡检测中...</div>
@@ -1281,18 +1445,18 @@
           <div class="hold-drive-row">
             <div>
               <strong>Google Drive 云盘：</strong>
-              <span id="holdDriveBadge" class="pill" style="margin:0 6px;">未挂载</span>
+              <span id="holdDriveBadge" class="pill" style="margin:0 8px;">未挂载</span>
               <span id="holdDriveDetail" style="color:var(--text-muted);">需要时可手动挂载到 /content/drive</span>
             </div>
-            <button id="btnHeroMount" class="btn btn-sm" onclick="mountDriveNow()">☁️ 挂载云盘</button>
+            <button id="btnHeroMount" class="btn btn-sm" onclick="mountDriveNow()">挂载云盘</button>
           </div>
 
           <div class="hold-actions">
-            <button id="btnHeroRunCmd" class="btn btn-emerald" onclick="switchView('runner')">⌨ 在此 GPU 上运行命令</button>
-            <button id="btnHeroClaimManual" class="btn btn-primary" onclick="claimManual()">🛠 认领手动使用（转 120m 兜底）</button>
-            <button id="btnHeroExtend10" class="btn btn-amber" onclick="extendHold(10)">⏱ +10 分钟续期</button>
-            <button id="btnHeroExtend20" class="btn btn-amber" onclick="extendHold(20)">⏱ +20 分钟</button>
-            <button class="btn btn-danger" style="margin-left:auto;" onclick="releaseHold()">⏹ 立即释放关机</button>
+            <button id="btnHeroRunCmd" class="btn btn-emerald" onclick="switchView('runner')">在此 GPU 上运行命令</button>
+            <button id="btnHeroClaimManual" class="btn btn-primary" onclick="claimManual()">认领手动使用（转 120m 兜底）</button>
+            <button id="btnHeroExtend10" class="btn btn-amber" onclick="extendHold(10)">+10 分钟续期</button>
+            <button id="btnHeroExtend20" class="btn btn-amber" onclick="extendHold(20)">+20 分钟</button>
+            <button class="btn btn-danger" style="margin-left:auto;" onclick="releaseHold()">立即释放关机</button>
           </div>
         </div>
 
@@ -1301,8 +1465,8 @@
           <div class="policy-group">
             <span class="policy-label">命中策略：</span>
             <div class="seg-group">
-              <button id="modeHoldBtn" class="seg-btn active-amber" onclick="setHoldMode(true)">🔒 命中即占卡</button>
-              <button id="modeProbeBtn" class="seg-btn" onclick="setHoldMode(false)">👀 仅监控秒释 (0 CCU)</button>
+              <button id="modeHoldBtn" class="seg-btn active-amber" onclick="setHoldMode(true)">命中即占卡</button>
+              <button id="modeProbeBtn" class="seg-btn" onclick="setHoldMode(false)">仅监控秒释 (0 CCU)</button>
             </div>
           </div>
           <div class="policy-group">
@@ -1356,13 +1520,13 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">👤 Google 账号</div>
+              <div class="card-title">Google 账号</div>
               <div class="card-sub">账号凭据由 colab-ext 保存在 WSL 本机（0600）；显示名称 / 标签 / 备注保存在 ~/.google-ai-manager/，均不进仓库</div>
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-sm" onclick="loadAccounts(true)">🔄 刷新额度</button>
-              <button class="btn btn-danger btn-sm" onclick="stopAccounts(null)">🛑 强杀全部账号 VM</button>
-              <button class="btn btn-primary btn-sm" onclick="openAddAccount()">➕ 添加账号</button>
+              <button class="btn btn-sm" onclick="loadAccounts(true)">刷新额度</button>
+              <button class="btn btn-danger btn-sm" onclick="stopAccounts(null)">强杀全部账号 VM</button>
+              <button class="btn btn-primary btn-sm" onclick="openAddAccount()">添加账号</button>
             </div>
           </div>
           <div class="form-row" style="padding-top:0;margin-bottom:12px;">
@@ -1404,20 +1568,20 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">☁️ Colab 会话</div>
+              <div class="card-title">Colab 会话</div>
               <div id="sessSub" class="card-sub">列出所有账号正在运行（正在计费）的 Colab 实例</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="openDownloads()">📂 下载目录</button>
-              <button class="btn btn-sm btn-primary" onclick="toggleSessCreate()">➕ 新建会话</button>
-              <button class="btn btn-sm" onclick="loadSessions(true)">🔄 刷新</button>
+              <button class="btn btn-sm" onclick="openDownloads()">下载目录</button>
+              <button class="btn btn-sm btn-primary" onclick="toggleSessCreate()">新建会话</button>
+              <button class="btn btn-sm" onclick="loadSessions(true)">刷新</button>
             </div>
           </div>
           <div id="sessCreate" class="sess-create">
             <label>账号<select id="sessNewAcct" style="min-width:160px;"></select></label>
             <label>GPU<select id="sessNewGpu" style="min-width:110px;"></select></label>
             <label>自动关机（分钟，必填）<input id="sessNewMin" type="number" min="5" max="180" value="30" style="width:110px;" /></label>
-            <button id="btnSessCreate" class="btn btn-emerald" onclick="sessCreate()">⚡ 立即开机</button>
+            <button id="btnSessCreate" class="btn btn-emerald" onclick="sessCreate()">立即开机</button>
             <div class="sess-sub" style="flex-basis:100%;">新会话由锁卡看门狗守护：到时间未认领或续期就自动关机。同一时间只能有一台由本工具锁定的 GPU；缺货时不会扣费。</div>
           </div>
           <div id="sessList"><div class="card-sub">加载中...</div></div>
@@ -1426,25 +1590,25 @@
         <div id="sessPanel" class="card" style="display:none;">
           <div class="card-header">
             <div>
-              <div class="card-title">🔍 <span id="sessPanelTitle">-</span></div>
+              <div class="card-title"><span id="sessPanelTitle">-</span></div>
               <div class="card-sub">只读查看不会影响正在运行的任务；上传 / 下载通过 colab 命令行完成</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="openSessPanel('info')">📊 状态</button>
-              <button class="btn btn-sm" onclick="openSessPanel('files')">📁 文件</button>
-              <button class="btn btn-sm" onclick="openSessPanel('log')">📜 执行历史</button>
+              <button class="btn btn-sm" onclick="openSessPanel('info')">状态</button>
+              <button class="btn btn-sm" onclick="openSessPanel('files')">文件</button>
+              <button class="btn btn-sm" onclick="openSessPanel('log')">执行历史</button>
               <button class="btn btn-sm" onclick="document.getElementById('sessPanel').style.display='none'">✕</button>
             </div>
           </div>
-          <div id="sessFiles" style="display:none;margin-bottom:10px;">
+          <div id="sessFiles" style="display:none;margin-bottom:12px;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
               <input id="sessPath" type="text" value="/content" style="width:320px;font-family:var(--mono);" />
-              <button class="btn btn-sm" onclick="sessLs()">📂 列出</button>
-              <button class="btn btn-sm btn-primary" onclick="sessUpload()">⬆ 上传文件到此目录</button>
+              <button class="btn btn-sm" onclick="sessLs()">列出</button>
+              <button class="btn btn-sm btn-primary" onclick="sessUpload()">上传文件到此目录</button>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <input id="sessDlPath" type="text" placeholder="/content/result.zip" style="width:320px;font-family:var(--mono);" />
-              <button class="btn btn-sm btn-emerald" onclick="sessDownload()">⬇ 下载到本地 downloads/</button>
+              <button class="btn btn-sm btn-emerald" onclick="sessDownload()">下载到本地 downloads/</button>
             </div>
           </div>
           <div id="sessOut" class="log-box" style="min-height:120px;">-</div>
@@ -1456,41 +1620,41 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">🎁 每月额度（实时）</div>
+              <div class="card-title">每月额度（实时）</div>
               <div id="bnSub" class="card-sub">额度以 Google 官方页面为准；以下五项会读取当前账号的实际用量</div>
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-sm" onclick="openExternal(benefitsData?.plans_url || 'https://one.google.com/about/google-ai-plans/')">📄 官方方案说明</button>
-              <button class="btn btn-sm" onclick="loadBenefits(true)">🔄 刷新</button>
+              <button class="btn btn-sm" onclick="openExternal(benefitsData?.plans_url || 'https://one.google.com/about/google-ai-plans/')">官方方案说明</button>
+              <button class="btn btn-sm" onclick="loadBenefits(true)">刷新</button>
             </div>
           </div>
           <div id="bnGrid" class="bn-grid"><div class="card-sub">加载中...</div></div>
         </div>
         <div class="card" id="bnFlowCard">
-          <div class="card-header"><div><div class="card-title">🎬 Flow 积分</div>
+          <div class="card-header"><div><div class="card-title">Flow 积分</div>
             <div class="card-sub" id="bnFlowSub">余额变化与可用量估算（每次读取都会记录，只保存在本机，保留 90 天）</div></div></div>
           <div id="bnFlow"><div class="card-sub">加载中...</div></div>
         </div>
         <div class="card" id="bnGcpCard">
-          <div class="card-header"><div><div class="card-title">☁️ Google Cloud 赠金</div>
+          <div class="card-header"><div><div class="card-title">Google Cloud 赠金</div>
             <div class="card-sub">新用户 $300 免费试用（90 天）+ AI Pro 开发者计划每月 $10（每笔 12 个月有效）</div></div></div>
           <div id="bnGcp"><div class="card-sub">加载中...</div></div>
         </div>
         <div class="card" id="bnDriveCard">
-          <div class="card-header"><div><div class="card-title">💾 云盘空间</div>
+          <div class="card-header"><div><div class="card-title">云盘空间</div>
             <div class="card-sub">Drive / Gmail / 相册共用；只读显示，不会删除任何文件</div></div></div>
           <div id="bnDrive"><div class="card-sub">加载中...</div></div>
         </div>
         <div class="card">
           <details class="bn-details">
-            <summary>📎 其他权益（开通即可使用，没有额度需要统计）</summary>
+            <summary>其他权益（开通即可使用，没有额度需要统计）</summary>
             <div id="bnOther" class="bn-other"></div>
           </details>
         </div>
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">🛸 Antigravity 账号额度</div>
+              <div class="card-title">Antigravity 账号额度</div>
               <div class="card-sub">读取 Antigravity Tools 本地缓存（不使用任何令牌）；数据新鲜度取决于 Antigravity Tools 上次刷新时间</div>
             </div>
           </div>
@@ -1503,10 +1667,10 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">🩺 环境自检</div>
+              <div class="card-title">环境自检</div>
               <div id="scSub" class="card-sub">检查 Colab 命令行、账号授权、网络代理与本地目录是否就绪</div>
             </div>
-            <button class="btn btn-sm btn-primary" onclick="loadSelfCheck(true)">🔄 重新检查</button>
+            <button class="btn btn-sm btn-primary" onclick="loadSelfCheck(true)">重新检查</button>
           </div>
           <div id="scList"><div class="card-sub">检查中...</div></div>
         </div>
@@ -1516,14 +1680,14 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">⌨ 在锁定的 GPU 上运行命令</div>
+              <div class="card-title">在锁定的 GPU 上运行命令</div>
               <div class="card-sub">复用已锁定的 Colab GPU（跳过重新抢卡）在 /content 下运行一条 Shell 命令；命令结束后自动关机对账，超过最大运行时长由看门狗强杀</div>
             </div>
           </div>
 
           <textarea id="inpRemoteCmd" rows="4" spellcheck="false" placeholder="例如：nvidia-smi && python3 train.py"
-            style="width:100%;font-family:var(--mono);font-size:12.5px;margin-bottom:10px;"></textarea>
-          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+            style="width:100%;font-family:var(--mono);font-size:14px;margin-bottom:12px;"></textarea>
+          <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
             <label style="font-size:12px;color:var(--text-muted);">最大运行时长(分)：
               <input id="inpMaxMin" type="number" value="180" min="30" max="360" style="width:76px;margin-left:4px;" />
             </label>
@@ -1533,13 +1697,13 @@
               <span>运行前挂载 Google Drive（/content/drive）</span>
             </label>
             <button id="btnStartRun" class="btn btn-emerald" onclick="runCommandOnHold()">▶ 接管锁定 GPU 运行</button>
-            <button id="btnStopRun" class="btn btn-danger" onclick="stopRemoteJob()">⏹ 中止并强杀 GPU</button>
+            <button id="btnStopRun" class="btn btn-danger" onclick="stopRemoteJob()">中止并强杀 GPU</button>
           </div>
-          <div id="runTarget" class="run-target" style="margin:-2px 0 14px;">读取锁卡状态...</div>
+          <div id="runTarget" class="run-target" style="margin:-4px 0 16px;">读取锁卡状态...</div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <span id="jobLogMeta" style="font-size:11.5px;color:var(--text-dim);font-family:var(--mono);">日志路径: 等待任务启动...</span>
-            <button class="btn btn-sm" onclick="refreshJobLog()">🔄 刷新日志</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span id="jobLogMeta" style="font-size:12px;color:var(--text-dim);font-family:var(--mono);">日志路径: 等待任务启动...</span>
+            <button class="btn btn-sm" onclick="refreshJobLog()">刷新日志</button>
           </div>
           <div id="jobLogBox" class="log-box">暂无运行中的云端任务日志。
 提示：
@@ -1554,8 +1718,8 @@
       <section id="view-stats" class="view">
         <div class="colab-bar">
           <div class="seg-group" id="statsTabs">
-            <button class="seg-btn active" data-tab="analytics" onclick="setStatsTab('analytics')">📊 放卡规律热力图</button>
-            <button class="seg-btn" data-tab="history" onclick="setStatsTab('history')">🧾 探测与占卡记录</button>
+            <button class="seg-btn active" data-tab="analytics" onclick="setStatsTab('analytics')">放卡规律热力图</button>
+            <button class="seg-btn" data-tab="history" onclick="setStatsTab('history')">探测与占卡记录</button>
           </div>
         </div>
         <div id="statsAnalytics">
@@ -1616,7 +1780,7 @@
                 <option value="SOLD_OUT">503 缺货</option>
                 <option value="NETWORK_ERROR">网络波动</option>
               </select>
-              <button class="btn btn-sm" onclick="loadHistory()">🔄 刷新</button>
+              <button class="btn btn-sm" onclick="loadHistory()">刷新</button>
             </div>
           </div>
           <div class="table-wrap">
@@ -1652,7 +1816,7 @@
         <div class="set-pane" data-pane="general">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">🔔 通知与维护</div>
+            <div class="card-title">通知与维护</div>
           </div>
           <div class="form-row">
             <div>
@@ -1680,8 +1844,8 @@
               <div class="form-desc">测试通知提醒，或清空历史探测记录</div>
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-sm" onclick="testAlert()">🔔 测试提醒</button>
-              <button class="btn btn-sm btn-danger" onclick="clearHistory()">🗑 清空探测记录</button>
+              <button class="btn btn-sm" onclick="testAlert()">测试提醒</button>
+              <button class="btn btn-sm btn-danger" onclick="clearHistory()">清空探测记录</button>
             </div>
           </div>
         </div>
@@ -1691,7 +1855,7 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">🌐 网络代理</div>
+              <div class="card-title">网络代理</div>
               <div class="card-sub">后端、命令行工具与 WSL 脚本共用同一份配置（保存在 ~/.google-ai-manager/settings.json，不进仓库）</div>
             </div>
             <span id="proxyEffective" class="pill">当前：--</span>
@@ -1719,7 +1883,7 @@
               <div class="form-title">自动探测范围</div>
               <div class="form-desc">主机与端口均用逗号分隔；<code>wsl-host</code> 表示 WSL2 NAT 网络下的 Windows 主机（<span id="proxyWslHost">--</span>）</div>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
               <input id="proxyAutoHosts" type="text" placeholder="127.0.0.1, wsl-host" style="width:170px;" />
               <input id="proxyAutoPorts" type="text" placeholder="7897, 7890, 10809" style="width:150px;" />
             </div>
@@ -1730,8 +1894,8 @@
               <div id="proxyTestResult" class="proxy-result">测试将通过当前生效的代理访问 https://www.google.com/generate_204</div>
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-sm" onclick="testProxy()">🧪 测试连接</button>
-              <button class="btn btn-sm btn-primary" onclick="saveProxySettings()">💾 保存并应用</button>
+              <button class="btn btn-sm" onclick="testProxy()">测试连接</button>
+              <button class="btn btn-sm btn-primary" onclick="saveProxySettings()">保存并应用</button>
             </div>
           </div>
         </div>
@@ -1740,7 +1904,7 @@
         <div class="set-pane" data-pane="colab">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">⚡ Colab 监控与防扣费</div>
+            <div class="card-title">Colab 监控与防扣费</div>
           </div>
           <div class="form-row">
             <div>
@@ -1784,7 +1948,7 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">🔁 多账号自动切换</div>
+              <div class="card-title">多账号自动切换</div>
               <div class="card-sub">主号 CCU 低于阈值、触发 429 限流、实例数达上限或授权失效时，探测与抢卡自动改用下面勾选的备用号（按顺序尝试）</div>
             </div>
           </div>
@@ -1810,7 +1974,7 @@
               <div class="form-title">备用号（按顺序）</div>
               <div id="failoverStatus" class="form-desc">--</div>
             </div>
-            <div id="failoverList" style="display:flex;flex-direction:column;gap:6px;min-width:220px;"></div>
+            <div id="failoverList" style="display:flex;flex-direction:column;gap:8px;min-width:220px;"></div>
           </div>
         </div>
 
@@ -1819,7 +1983,7 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">🧪 实验功能</div>
+              <div class="card-title">实验功能</div>
               <div class="card-sub">使用非官方接口，可能随时失效；关闭后不再读取，也不影响其他功能</div>
             </div>
           </div>
@@ -1856,13 +2020,13 @@
               <div class="about-sub"><span id="aboutVersion">v--</span> · Google AI Pro 额度与 Colab 算力管理</div>
             </div>
             <div class="about-grid">
-              <div class="about-item" onclick="openExternal('https://github.com/fanfan2289')"><div class="ai-ico" style="--c:#3b82f6;">👤</div><span>作者</span><b>fanfan2289</b></div>
-              <div class="about-item" onclick="openExternal('https://github.com/fanfan2289/google-ai-manager')"><div class="ai-ico" style="--c:#0f172a;">🐙</div><span>开源仓库</span><b>GitHub</b></div>
-              <div class="about-item" onclick="openExternal('https://github.com/fanfan2289/google-ai-manager/issues')"><div class="ai-ico" style="--c:#f59e0b;">💬</div><span>问题反馈</span><b>Issues</b></div>
-              <div class="about-item"><div class="ai-ico" style="--c:#10b981;">📜</div><span>开源协议</span><b>MIT</b></div>
+              <div class="about-item" onclick="openExternal('https://github.com/fanfan2289')"><div class="ai-ico" style="--c:#3b82f6;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.1-3.4 3.8-5.2 7-5.2s5.9 1.8 7 5.2"/></svg></div><span>作者</span><b>fanfan2289</b></div>
+              <div class="about-item" onclick="openExternal('https://github.com/fanfan2289/google-ai-manager')"><div class="ai-ico" style="--c:#0f172a;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></svg></div><span>开源仓库</span><b>GitHub</b></div>
+              <div class="about-item" onclick="openExternal('https://github.com/fanfan2289/google-ai-manager/issues')"><div class="ai-ico" style="--c:#f59e0b;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H5A1.5 1.5 0 0 1 3.5 16V7A1.5 1.5 0 0 1 5 5.5z"/></svg></div><span>问题反馈</span><b>Issues</b></div>
+              <div class="about-item"><div class="ai-ico" style="--c:#10b981;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7l4.5 4.5v12a.5.5 0 0 1-.5.5H7a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 7 3.5zM13.5 3.5V8.5h5"/></svg></div><span>开源协议</span><b>MIT</b></div>
             </div>
             <div class="about-donate">
-              <div class="about-donate-title">☕ 觉得有用？请作者喝杯咖啡</div>
+              <div class="about-donate-title">觉得有用？请作者喝杯咖啡</div>
               <div class="about-qrs">
                 <figure><img src="/static/donate_wechat.png" alt="微信赞赏码" /><figcaption><span style="color:#07c160;">●</span> 微信支付</figcaption></figure>
                 <figure><img src="/static/donate_alipay.png" alt="支付宝收款码" /><figcaption><span style="color:#1677ff;">●</span> 支付宝</figcaption></figure>
@@ -2051,12 +2215,12 @@ function renderState(st) {
   const modePill = document.getElementById("topModePill");
   if (cfg.hold_on_hit) {
     modePill.className = "pill amber";
-    modePill.textContent = `🔒 命中即占卡 · ${cfg.hold_minutes || 15}m`;
+    modePill.textContent = `命中即占卡 · ${cfg.hold_minutes || 15}m`;
   } else {
     modePill.className = "pill emerald";
-    modePill.textContent = "👀 仅监控秒释 · 0 CCU";
+    modePill.textContent = "仅监控秒释 · 0 CCU";
   }
-  document.getElementById("btnTogglePause").textContent = st.paused ? "▶ 恢复监控" : "⏸ 暂停监控";
+  document.getElementById("btnTogglePause").textContent = st.paused ? "▶ 恢复监控" : "暂停监控";
   document.getElementById("btnProbeNow").disabled = Boolean(st.probing || hold);
 
   // Critical banner
@@ -2104,15 +2268,15 @@ function renderState(st) {
     const tag = document.getElementById("holdStateTag");
     if (hold.state === "HOLDING") {
       tag.className = "pill amber";
-      tag.textContent = "🔒 已锁卡 · 待认领";
+      tag.textContent = "已锁卡 · 待认领";
       document.getElementById("holdCountdownLabel").textContent = "未认领自动关机倒计时";
     } else if (hold.state === "CLAIMED_MANUAL") {
       tag.className = "pill blue";
-      tag.textContent = "🛠 手动使用中";
+      tag.textContent = "手动使用中";
       document.getElementById("holdCountdownLabel").textContent = "最大兜底保护倒计时";
     } else {
       tag.className = "pill emerald";
-      tag.textContent = `⌨ ${hold.task_name || "远端命令"}运行中`;
+      tag.textContent = `${hold.task_name || "远端命令"}运行中`;
       document.getElementById("holdCountdownLabel").textContent = "任务最大保护时长";
     }
     document.getElementById("holdGpuTitle").textContent = `${hold.gpu}${hold.gpu_model ? " · " + hold.gpu_model : ""}`;
@@ -2121,19 +2285,19 @@ function renderState(st) {
     const dBadge = document.getElementById("holdDriveBadge");
     if (hold.drive_status === "MOUNTED") {
       dBadge.className = "pill emerald";
-      dBadge.textContent = "✅ 已挂载";
+      dBadge.textContent = "已挂载";
     } else if (hold.drive_status === "MOUNTING") {
       dBadge.className = "pill blue";
-      dBadge.textContent = "⏳ 挂载中";
+      dBadge.textContent = "挂载中";
     } else if (hold.drive_status === "FAILED") {
       dBadge.className = "pill crimson";
-      dBadge.textContent = "❌ 挂载失败";
+      dBadge.textContent = "挂载失败";
     } else {
       dBadge.className = "pill";
       dBadge.textContent = "未挂载";
     }
     document.getElementById("holdDriveDetail").textContent = hold.drive_detail || "";
-    document.getElementById("btnHeroMount").textContent = hold.drive_status === "MOUNTED" ? "🔄 重新挂载云盘" : "☁️ 挂载云盘";
+    document.getElementById("btnHeroMount").textContent = hold.drive_status === "MOUNTED" ? "重新挂载云盘" : "挂载云盘";
     document.getElementById("btnHeroMount").disabled = hold.drive_status === "MOUNTING";
 
     const isJob = hold.state === "CLAIMED_JOB";
@@ -2155,15 +2319,15 @@ function renderState(st) {
     if (!g.enabled) cardCls += " disabled-card";
     if (isLocked) {
       cardCls += " locked";
-      badgeHtml = `<span class="pill amber">🔒 已锁定占用</span>`;
+      badgeHtml = `<span class="pill amber">已锁定占用</span>`;
     } else if (g.probing_now) {
       cardCls += " probing";
-      badgeHtml = `<span class="pill blue">⏳ 探测中...</span>`;
+      badgeHtml = `<span class="pill blue">探测中...</span>`;
     } else if (g.eligible === false) {
       badgeHtml = `<span class="pill">无权限</span>`;
     } else if (latest.status === "AVAILABLE") {
       cardCls += " available";
-      badgeHtml = `<span class="pill emerald">✅ 刚有卡</span>`;
+      badgeHtml = `<span class="pill emerald">刚有卡</span>`;
     } else if (latest.status === "SOLD_OUT") {
       badgeHtml = `<span class="pill crimson">503 缺货</span>`;
     } else if (latest.status) {
@@ -2205,7 +2369,7 @@ function renderState(st) {
           </div>
           <div class="gpu-btns">
             <button class="btn btn-sm" ${st.probing || hold ? "disabled" : ""} onclick="probeNow('${g.id}')">探测</button>
-            <button class="btn btn-sm btn-amber" ${st.probing || hold || g.eligible === false ? "disabled" : ""} onclick="grabNow('${g.id}')">🔒 抢占</button>
+            <button class="btn btn-sm btn-amber" ${st.probing || hold || g.eligible === false ? "disabled" : ""} onclick="grabNow('${g.id}')">抢占</button>
           </div>
         </div>
       </div>
@@ -2275,7 +2439,7 @@ async function grabNow(gpu) {
     showToast(`正在尝试直接抢占 ${gpu}...`, "amber");
     const res = await apiPost("/api/grab-now", { gpu });
     if (res.locked) {
-      showToast(`🔒 抢占成功！已锁定 ${gpu}${appState?.config?.auto_mount_drive ? "，正在挂载 Google Drive" : ""}`, "emerald");
+      showToast(`抢占成功！已锁定 ${gpu}${appState?.config?.auto_mount_drive ? "，正在挂载 Google Drive" : ""}`, "emerald");
       playChime(true);
     } else {
       showToast(`${gpu} 当前暂不可用：${res.record?.detail || "503 缺货"}`, "crimson");
@@ -2348,7 +2512,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem("gamTheme", t);
   const b = document.getElementById("btnTheme");
-  if (b) { b.textContent = t === "dark" ? "☀️" : "🌙"; b.title = t === "dark" ? "切换为浅色" : "切换为深色"; }
+  if (b) { b.innerHTML = t === "dark" ? '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></svg>'; b.title = t === "dark" ? "切换为浅色" : "切换为深色"; }
 }
 function toggleTheme() { applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); }
 applyTheme(document.documentElement.dataset.theme);
@@ -2437,7 +2601,7 @@ function renderColabAccountSwitch() {
   const probe = appState?.probe_account;
   const effective = acctData.pinned || acctData.cli_active || "";
   const backup = probe && probe !== effective
-    ? `<span class="pill amber" title="${escHtml(appState?.failover_note || "")}">🔁 备用号 ${escHtml(probe)}</span>` : "";
+    ? `<span class="pill amber" title="${escHtml(appState?.failover_note || "")}">备用号 ${escHtml(probe)}</span>` : "";
   const opts = [`<option value="">跟随 CLI 默认（${escHtml(acctData.cli_active || "-")}）</option>`]
     .concat(rows.map(r => `<option value="${escHtml(r.name)}">${escHtml(r.meta?.label ? `${r.meta.label}（${r.name}）` : r.name)}</option>`));
   const html = `<span class="view-acct-row">${backup}<label class="view-acct" title="${escHtml(locked || "Colab 探测、抢卡、会话新建与运行命令使用的账号；不改 colab 命令行的全局默认账号")}">抢卡账号
@@ -2464,10 +2628,11 @@ function ovAccount() {
 
 function ovSnaps() { return (acctOverview?.accounts || {})[ovAccount()] || {}; }
 
+const OV_ICON = { zap: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3.5 5.5 13.5H11l-1 7 7.5-10H12z"/></svg>', film: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9.5h17M8 5l1.5 4.5M13 5l1.5 4.5"/></svg>', cloud: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6-1.4A4.5 4.5 0 0 1 17 18.5z"/></svg>', drive: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="13" width="17" height="6" rx="1.5"/><path d="M5 13 7.5 5.5h9L19 13M16.5 16h.01"/></svg>', orbit: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M4 16.5c-1.5-2.6 1.6-7 7-9.9s10.6-3 12-.4"/><path d="M20 7.5c1.5 2.6-1.6 7-7 9.9s-10.6 3-12 .4"/></svg>' };
 function ovCard(view, icon, name, pill, big, lines, foot) {
   const tip = String(foot || "").replace(/<[^>]+>/g, "").replace(/"/g, "&quot;");
   return `<div class="ov-card" onclick="switchView('${view}')" title="${tip}">
-    <div class="ov-head"><span class="ov-icon">${icon}</span><span class="ov-name">${name}</span>${pill || ""}</div>
+    <div class="ov-head"><span class="ov-icon">${OV_ICON[icon] || ""}</span><span class="ov-name">${name}</span>${pill || ""}</div>
     ${big}${(lines || []).filter(Boolean).slice(0, 1).map(l => `<div class="ov-line">${l}</div>`).join("")}
   </div>`;
 }
@@ -2486,7 +2651,7 @@ function ovGreeting() {
   const acct = ovAccount();
   const row = (acctData?.accounts || []).find(r => r.name === acct);
   const nm = row?.meta?.label || (row?.email || "").split("@")[0] || acct || "";
-  return nm ? `你好，${nm} 👋` : "总览";
+  return nm ? `你好，${nm}` : "总览";
 }
 
 function toggleMiniPanel(ev) {
@@ -2508,9 +2673,9 @@ function renderOverview() {
   // Colab
   const bal = metricOf(s.colab, "ccu_balance"), burn = metricOf(s.colab, "burn_rate"), vms = metricOf(s.colab, "active_vms");
   const hold = appState?.active_hold;
-  const colabPill = hold ? `<span class="pill amber">🔒 ${escHtml(hold.gpu)}</span>`
+  const colabPill = hold ? `<span class="pill amber">${escHtml(hold.gpu)}</span>`
     : s.colab && s.colab.status !== "ok" ? `<span class="pill crimson">异常</span>` : "";
-  const colab = ovCard("dashboard", "⚡", "Colab 算力", colabPill,
+  const colab = ovCard("dashboard", "zap", "Colab 算力", colabPill,
     bal ? `<div class="ov-big">${fmtCcu(bal.remaining)}<span>CCU</span></div>${ovMeter(bal.remaining / QUOTA_MONTHLY.colab)}`
         : ovMsg(s.colab ? s.colab.error || "无法读取" : "加载中..."),
     [hold ? `锁卡中 · 剩余 ${fmtMMSS(Math.max(0, (hold.expires_at_ts || 0) - Date.now() / 1000))}`
@@ -2521,49 +2686,49 @@ function renderOverview() {
   let flow;
   const fs = s.flow_credits;
   if (!cfg.flow_credits_on) {
-    flow = ovCard("settings", "🎬", "Flow 积分", `<span class="pill">未开启</span>`, `<div class="ov-big dim">未开启读取</div>`,
+    flow = ovCard("settings", "film", "Flow 积分", `<span class="pill">未开启</span>`, `<div class="ov-big dim">未开启读取</div>`,
       ["设置 → 实验功能 → Google Flow 积分"], "AI Pro 每月 1000 积分");
   } else if (fs && fs.status === "ok") {
     const m = fs.metrics[0];
     const fe = fs.extra || {};
     const lite = (fe.estimates || [])[0];
-    flow = ovCard("benefits", "🎬", "Flow 积分", fe.stale ? `<span class="pill amber">较旧</span>` : "",
+    flow = ovCard("benefits", "film", "Flow 积分", fe.stale ? `<span class="pill amber">较旧</span>` : "",
       `<div class="ov-big">${Math.round(m.remaining)}<span>积分</span></div>${ovMeter(m.remaining / (m.total || QUOTA_MONTHLY.flow))}`,
       [`近 7 天用了 ${fe.used_7d ?? 0}${lite ? ` · 约 ${lite.clips} 条视频` : ""}`],
       "AI Pro 每月 1000 积分 · 按订阅周期发放" + (fe.checked_at_iso ? " · 读取于 " + fmtWhen(fe.checked_at_iso) : ""));
   } else {
     const connected = hasFlowBridge() ? Boolean(flowConnected[acct]) : fs && fs.status === "error";
-    flow = ovCard("accounts", "🎬", "Flow 积分", `<span class="pill ${fs?.status === "error" ? "crimson" : ""}">${fs?.status === "error" ? "读取失败" : connected ? "等待读取" : "未连接"}</span>`,
+    flow = ovCard("accounts", "film", "Flow 积分", `<span class="pill ${fs?.status === "error" ? "crimson" : ""}">${fs?.status === "error" ? "读取失败" : connected ? "等待读取" : "未连接"}</span>`,
       ovMsg(fs?.status === "error" ? fs.error || "读取失败" : connected ? "等待首次读取" : "未连接"),
-      [connected ? "" : "在账号管理的账号卡片上点「🔗 连接」"], "AI Pro 每月 1000 积分");
+      [connected ? "" : "在账号管理的账号卡片上点「连接」"], "AI Pro 每月 1000 积分");
   }
 
   // Cloud credits
   let gcp;
   const gs = s.gcp_credits;
   if (!cfg.gcp_credits_on) {
-    gcp = ovCard("settings", "☁️", "Cloud 赠金", `<span class="pill">未开启</span>`, `<div class="ov-big dim">未开启读取</div>`,
+    gcp = ovCard("settings", "cloud", "Cloud 赠金", `<span class="pill">未开启</span>`, `<div class="ov-big dim">未开启读取</div>`,
       ["设置 → 实验功能 → Google Cloud 赠金"], "开发者计划每月 $10");
   } else if (gs && gs.status === "ok" && (gs.metrics || []).length) {
     const m = gs.metrics[0];
-    gcp = ovCard("benefits", "☁️", "Cloud 赠金", "", `<div class="ov-big">${escHtml(m.unit || "$")}${Number(m.remaining).toFixed(2)}<span>剩余</span></div>${ovMeter(Number(m.remaining) / QUOTA_MONTHLY.gcp)}`,
+    gcp = ovCard("benefits", "cloud", "Cloud 赠金", "", `<div class="ov-big">${escHtml(m.unit || "$")}${Number(m.remaining).toFixed(2)}<span>剩余</span></div>${ovMeter(Number(m.remaining) / QUOTA_MONTHLY.gcp)}`,
       [gs.extra?.checked_at_iso ? `读取于 ${escHtml(fmtWhen(gs.extra.checked_at_iso))}` : ""], "开发者计划每月 $10 · 每笔 12 个月有效");
   } else if (gs && gs.status === "ok" && gs.extra?.trial_state === "available") {
-    gcp = ovCard("benefits", "☁️", "Cloud 赠金", "", `<div class="ov-big dim" style="color:var(--text-amber);">$300 可领</div>`,
+    gcp = ovCard("benefits", "cloud", "Cloud 赠金", "", `<div class="ov-big dim" style="color:var(--text-amber);">$300 可领</div>`,
       ["免费试用未开始 · 之后再领每月 $10"], "新用户 $300 免费试用（90 天）+ 开发者计划每月 $10");
   } else if (gs && gs.status === "ok") {
     const short = { no_billing: "需先创建结算账号再领取", needs_billing: "需先关联结算账号再领取", claimable: "本月赠金可领取" }[gs.extra?.state] || "到开发者计划页面领取";
-    gcp = ovCard("benefits", "☁️", "Cloud 赠金", "", `<div class="ov-big dim" style="color:var(--text-amber);">未领取</div>`,
+    gcp = ovCard("benefits", "cloud", "Cloud 赠金", "", `<div class="ov-big dim" style="color:var(--text-amber);">未领取</div>`,
       [short], "开发者计划每月 $10 · " + (gs.extra?.state_text || ""));
   } else {
-    gcp = ovCard("accounts", "☁️", "Cloud 赠金", `<span class="pill ${gs?.status === "error" ? "crimson" : ""}">${gs?.status === "error" ? "读取失败" : "未读取"}</span>`,
+    gcp = ovCard("accounts", "cloud", "Cloud 赠金", `<span class="pill ${gs?.status === "error" ? "crimson" : ""}">${gs?.status === "error" ? "读取失败" : "未读取"}</span>`,
       ovMsg(gs?.status === "error" ? gs.error || "读取失败" : "等待读取"), [], "开发者计划每月 $10");
   }
 
   // Drive
   const st = metricOf(s.google_storage, "storage_total");
   const trashM = metricOf(s.google_storage, "storage_trash");
-  const drive = ovCard("benefits", "💾", "云盘存储", s.google_storage?.status === "unauthorized" ? `<span class="pill crimson">需重新授权</span>` : "",
+  const drive = ovCard("benefits", "drive", "云盘存储", s.google_storage?.status === "unauthorized" ? `<span class="pill crimson">需重新授权</span>` : "",
     st ? `<div class="ov-big">${fmtBytes(st.used)}<span>/ ${st.total ? fmtBytes(st.total) : "--"}</span></div>${st.total ? ovMeter(st.used / st.total, false) : ""}`
        : ovMsg(s.google_storage?.error || "无法读取"),
     [trashM && trashM.used > 1024 ** 3 ? `回收站 ${fmtBytes(trashM.used)}` : ""], "Google One · Drive / Gmail / 相册共用；点开看空间构成");
@@ -2580,7 +2745,7 @@ function renderOverview() {
   } else {
     agBody = ovMsg(ag?.error || "未检测到 Antigravity Tools");
   }
-  const agCard = ovCard("benefits", "🛸", "Antigravity 反重力", ag?.extra?.stale ? `<span class="pill amber">较旧</span>` : "", agBody,
+  const agCard = ovCard("benefits", "orbit", "Antigravity 反重力", ag?.extra?.stale ? `<span class="pill amber">较旧</span>` : "", agBody,
     [agLine2], "5 小时 + 每周双窗口" + (ag?.extra?.last_updated_iso ? " · 缓存更新于 " + fmtWhen(ag.extra.last_updated_iso) : ""));
 
   document.getElementById("ovCards").innerHTML = colab + flow + gcp + drive + agCard;
@@ -2611,30 +2776,30 @@ function renderOverviewTodo() {
   if (st.critical_alert) add("crit", escHtml(st.critical_alert), "立即清理", "emergencyStopAll()");
   if (st.active_hold) {
     const h = st.active_hold;
-    add("warn", `🔒 正在锁定 ${escHtml(h.gpu)}（${escHtml(h.account || "-")}），剩余 ${fmtMMSS(Math.max(0, (h.expires_at_ts || 0) - Date.now() / 1000))} 后自动关机`, "查看", "switchView('dashboard')");
+    add("warn", `正在锁定 ${escHtml(h.gpu)}（${escHtml(h.account || "-")}），剩余 ${fmtMMSS(Math.max(0, (h.expires_at_ts || 0) - Date.now() / 1000))} 后自动关机`, "查看", "switchView('dashboard')");
   }
   const c = lastSelfCheck?.counts || {};
-  if ((c.fail || 0) + (c.warn || 0)) add(c.fail ? "crit" : "warn", `🩺 环境自检：${c.fail || 0} 个失败、${c.warn || 0} 个警告`, "查看", "switchView('selfcheck')");
+  if ((c.fail || 0) + (c.warn || 0)) add(c.fail ? "crit" : "warn", `环境自检：${c.fail || 0} 个失败、${c.warn || 0} 个警告`, "查看", "switchView('selfcheck')");
   const s = ovSnaps();
-  if (s.google_storage?.status === "unauthorized") add("warn", "💾 云盘授权缺少 Drive 权限，存储额度无法读取", "去授权", "switchView('accounts')");
+  if (s.google_storage?.status === "unauthorized") add("warn", "云盘授权缺少 Drive 权限，存储额度无法读取", "去授权", "switchView('accounts')");
   const gx = s.gcp_credits?.extra || {};
   if (cfg.gcp_credits_on && s.gcp_credits?.status === "ok") {
     for (const c of gx.expiring || []) {
-      add("warn", `☁️ ${c.kind === "free_trial" ? "免费试用" : c.kind === "developer_program" ? "开发者计划" : ""}赠金 ${escHtml(c.currency)}${Number(c.remaining).toFixed(2)} 将在 ${c.days_left} 天后（${escHtml(c.expires)}）到期`, "查看", "switchView('benefits')");
+      add("warn", `${c.kind === "free_trial" ? "免费试用" : c.kind === "developer_program" ? "开发者计划" : ""}赠金 ${escHtml(c.currency)}${Number(c.remaining).toFixed(2)} 将在 ${c.days_left} 天后（${escHtml(c.expires)}）到期`, "查看", "switchView('benefits')");
     }
-    if (gx.trial_state === "available") add("warn", "☁️ 可以开始 $300 免费试用（同时建立结算账号），之后再领取每月 $10 赠金", "查看步骤", "switchView('benefits')");
-    else if (gx.state !== "active") add("warn", `☁️ ${escHtml(gx.state_text || "Cloud 赠金未领取")}`, "去领取",
+    if (gx.trial_state === "available") add("warn", "可以开始 $300 免费试用（同时建立结算账号），之后再领取每月 $10 赠金", "查看步骤", "switchView('benefits')");
+    else if (gx.state !== "active") add("warn", `${escHtml(gx.state_text || "Cloud 赠金未领取")}`, "去领取",
         `openExternal('${escHtml(gx.setup_url || "https://developers.google.com/program/my-benefits")}')`);
   }
   const trashM = metricOf(s.google_storage, "storage_trash");
-  if (trashM && trashM.used > 1024 ** 3) add("", `💾 云盘回收站占用 ${fmtBytes(trashM.used)}，清空后可释放空间`, "打开回收站", "openExternal('https://drive.google.com/drive/trash')");
+  if (trashM && trashM.used > 1024 ** 3) add("", `云盘回收站占用 ${fmtBytes(trashM.used)}，清空后可释放空间`, "打开回收站", "openExternal('https://drive.google.com/drive/trash')");
   const fl = s.flow_credits;
   const low = Number(cfg.flow_low_threshold || 0);
-  if (low && fl?.status === "ok" && fl.metrics[0].remaining < low) add("warn", `🎬 Flow 积分只剩 ${Math.round(fl.metrics[0].remaining)}（低于提醒阈值 ${low}）`, "查看", "switchView('benefits')");
+  if (low && fl?.status === "ok" && fl.metrics[0].remaining < low) add("warn", `Flow 积分只剩 ${Math.round(fl.metrics[0].remaining)}（低于提醒阈值 ${low}）`, "查看", "switchView('benefits')");
   if (!cfg.flow_credits_on || !cfg.gcp_credits_on) {
-    add("", `🧪 ${[!cfg.flow_credits_on && "Flow 积分", !cfg.gcp_credits_on && "Cloud 赠金"].filter(Boolean).join("、")}读取未开启`, "去开启", "switchView('settings')");
+    add("", `${[!cfg.flow_credits_on && "Flow 积分", !cfg.gcp_credits_on && "Cloud 赠金"].filter(Boolean).join("、")}读取未开启`, "去开启", "switchView('settings')");
   } else if (hasFlowBridge() && !flowConnected[ovAccount()]) {
-    add("", "🔗 当前账号还没有连接网页读取（Flow 积分 / Cloud 赠金）", "去连接", "switchView('accounts')");
+    add("", "当前账号还没有连接网页读取（Flow 积分 / Cloud 赠金）", "去连接", "switchView('accounts')");
   }
   for (const [k, label] of [["flow_credits", "Flow 积分"], ["gcp_credits", "Cloud 赠金"]]) {
     if (s[k]?.status === "error") add("warn", `${label}读取失败：${escHtml(s[k].error || "")}`, "重试", "switchView('accounts')");
@@ -2652,9 +2817,9 @@ let sessData = null;
 let sessRows = [];
 let sessSel = null;
 const SESS_SRC = {
-  hold: ["🔒 本工具锁卡", "amber"],
-  cli: ["⌨ 命令行", "blue"],
-  untracked: ["❓ 未跟踪", "crimson"],
+  hold: ["本工具锁卡", "amber"],
+  cli: ["命令行", "blue"],
+  untracked: ["未跟踪", "crimson"],
 };
 
 function fmtDurShort(sec) {
@@ -2745,7 +2910,7 @@ function renderSessions() {
     const bal = typeof a.balance === "number" ? `${a.balance.toFixed(2)} CCU` : "--";
     const rate = typeof a.rate_hourly === "number" ? `${a.rate_hourly.toFixed(2)} CCU/hr` : "--";
     const err = a.error || (a.balance == null ? a.usage_error : null);
-    const head = `<div class="sess-acct-head"><b>👤 ${escHtml(a.account)}</b>
+    const head = `<div class="sess-acct-head"><b>${escHtml(a.account)}</b>
       ${typeof a.balance === "number" ? "" : `<span>余额 ${bal}</span><span>消耗 ${rate}</span>`}
       ${err ? `<span class="pill crimson" title="${escHtml(err)}">查询失败</span>` : ""}</div>${sessQuota(a)}`;
     if (!a.sessions.length) return `<div class="sess-acct">${head}<div class="card-sub">没有运行中的会话</div></div>`;
@@ -2763,19 +2928,19 @@ function renderSessions() {
       const name = r.name ? `<b>${escHtml(r.name)}</b>` : `<span class="ag-cell-sub">${escHtml(r.endpoint)}</span>`;
       const hw = `${escHtml(r.hardware)}${r.hold?.gpu_model ? `<div class="ag-cell-sub">${escHtml(r.hold.gpu_model)}</div>` : ""}${/HIGH/i.test(r.shape) ? `<div class="ag-cell-sub">高内存</div>` : ""}`;
       const act = r.tracked ? `
-        <button class="btn btn-sm" title="在 Colab 网页中打开（连接到这台实例）" onclick="sessAct(${i},'url')">🌐 网页</button>
-        <button class="btn btn-sm" title="打开终端" onclick="sessAct(${i},'terminal')">🖥 终端</button>
-        <button class="btn btn-sm" title="GPU / 内存 / 磁盘状态" onclick="sessAct(${i},'info')">📊</button>
-        <button class="btn btn-sm" title="文件：浏览 / 上传 / 下载" onclick="sessAct(${i},'files')">📁</button>
-        <button class="btn btn-sm" title="执行历史" onclick="sessAct(${i},'log')">📜</button>
-        <button class="btn btn-sm" title="重启内核（清空 Python 变量，文件保留）" onclick="sessAct(${i},'restart-kernel')">🔄</button>` : "";
+        <button class="btn btn-sm" title="在 Colab 网页中打开（连接到这台实例）" onclick="sessAct(${i},'url')">网页</button>
+        <button class="btn btn-sm" title="打开终端" onclick="sessAct(${i},'terminal')">终端</button>
+        <button class="btn btn-sm" title="GPU / 内存 / 磁盘状态" onclick="sessAct(${i},'info')"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5h15M7.5 16v-5M12 16V7M16.5 16v-8"/></svg></button>
+        <button class="btn btn-sm" title="文件：浏览 / 上传 / 下载" onclick="sessAct(${i},'files')"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></button>
+        <button class="btn btn-sm" title="执行历史" onclick="sessAct(${i},'log')"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5h10a1.5 1.5 0 0 1 1.5 1.5v12.5a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18.5V6A1.5 1.5 0 0 1 7 4.5zM9 9h6M9 12.5h6M9 16h3.5"/></svg></button>
+        <button class="btn btn-sm" title="重启内核（清空 Python 变量，文件保留）" onclick="sessAct(${i},'restart-kernel')"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11A7.5 7.5 0 0 0 6 6.8L4.5 8.5M4.5 4.5v4h4M4.5 13A7.5 7.5 0 0 0 18 17.2l1.5-1.7M19.5 19.5v-4h-4"/></svg></button>` : "";
       return `<tr>
         <td><span class="pill ${srcTone}">${srcTxt}</span></td>
         <td>${name}</td>
         <td>${hw}</td>
         <td title="${ageTitle}">${age}</td>
         <td>${auto}</td>
-        <td><div class="sess-actions">${act}<button class="btn btn-sm btn-danger" onclick="sessAct(${i},'stop')">⏹ 停止</button></div></td>
+        <td><div class="sess-actions">${act}<button class="btn btn-sm btn-danger" onclick="sessAct(${i},'stop')">停止</button></div></td>
       </tr>`;
     }).join("");
     return `<div class="sess-acct">${head}<div style="overflow:auto;"><table class="ag-table">
@@ -2803,7 +2968,7 @@ async function sessCreate() {
   try {
     const res = await apiPost("/api/grab-now", { gpu, account, hold_minutes: minutes });
     if (res.locked) {
-      showToast(`🔒 已开机并锁定 ${gpu}，${minutes} 分钟后未认领将自动关机`, "emerald");
+      showToast(`已开机并锁定 ${gpu}，${minutes} 分钟后未认领将自动关机`, "emerald");
       playChime(true);
     } else {
       showToast(`${gpu} 暂时无法开机：${res.record?.detail || "缺货"}`, "crimson");
@@ -2941,11 +3106,11 @@ function renderRunTarget(st) {
   const start = document.getElementById("btnStartRun");
   let html, cls, canRun = false;
   if (h && h.state === "CLAIMED_JOB") {
-    html = `⏳ 命令运行中：👤 <b>${escHtml(h.account || "-")}</b> · ⚡ <b>${escHtml(h.gpu || "-")}</b>${h.gpu_model ? `（${escHtml(h.gpu_model)}）` : ""}
+    html = `命令运行中：<b>${escHtml(h.account || "-")}</b> · <b>${escHtml(h.gpu || "-")}</b>${h.gpu_model ? `（${escHtml(h.gpu_model)}）` : ""}
       · 会话 ${escHtml(h.session_name || "-")} · 最长还可运行 ${fmtMMSS(h.remaining_s ?? 0)}`;
     cls = "busy";
   } else if (h) {
-    html = `将在这台锁定的 GPU 上运行：👤 <b>${escHtml(h.account || "-")}</b> · ⚡ <b>${escHtml(h.gpu || "-")}</b>${h.gpu_model ? `（${escHtml(h.gpu_model)}）` : ""}
+    html = `将在这台锁定的 GPU 上运行：<b>${escHtml(h.account || "-")}</b> · <b>${escHtml(h.gpu || "-")}</b>${h.gpu_model ? `（${escHtml(h.gpu_model)}）` : ""}
       · 会话 ${escHtml(h.session_name || "-")} · 无人认领 ${fmtMMSS(h.remaining_s ?? 0)} 后自动关机`;
     cls = "ok"; canRun = true;
   } else {
@@ -2978,7 +3143,7 @@ async function runCommandOnHold() {
   try {
     const max_minutes = Number(document.getElementById("inpMaxMin").value || 180);
     await apiPost("/api/hold/run-command", { command, max_minutes, mount_drive });
-    showToast("⌨ 已接管锁定 GPU 运行命令，结束后将自动关机！", "emerald");
+    showToast("已接管锁定 GPU 运行命令，结束后将自动关机！", "emerald");
     refreshJobLog();
   } catch (e) {
     showToast("启动命令失败: " + e.message, "crimson");
@@ -3038,7 +3203,7 @@ function renderAcctPill(st) {
   const acct = st.probe_account || st.account?.account;
   if (!acct) { pill.style.display = "none"; return; }
   const switched = !!(st.probe_account && (st.failover_note || "").includes("切换到备用号"));
-  pill.textContent = `👤 ${acct}${switched ? " · 备用号" : ""}`;
+  pill.textContent = `${acct}${switched ? " · 备用号" : ""}`;
   pill.className = `pill ${switched ? "amber" : ""}`;
   pill.classList.toggle("view-hidden", currentView === "benefits" || COLAB_VIEWS.includes(currentView));
   pill.title = st.failover_note || "当前探测 / 抢卡使用的账号（点击管理账号）";
@@ -3166,7 +3331,7 @@ async function loadHistory() {
     const tbody = document.getElementById("historyBody");
     tbody.innerHTML = (data.items || []).map(r => {
       const actionBadge = r.released === 2
-        ? `<span class="pill amber">🔒 已锁卡</span>`
+        ? `<span class="pill amber">已锁卡</span>`
         : r.released === 1
           ? `<span class="pill emerald">秒释 (${r.release_ms || 0}ms)</span>`
           : r.released === -1
@@ -3232,7 +3397,7 @@ const PROV_STATUS = {
 
 function renderProviderTile(desc, snap) {
   const [tone, txt] = PROV_STATUS[snap?.status] || ["", snap?.status || "--"];
-  const badge = desc.official_api ? "" : `<span class="pill" title="使用非官方 / 内部接口" style="padding:1px 7px;font-size:10.5px;">非官方接口</span>`;
+  const badge = desc.official_api ? "" : `<span class="pill" title="使用非官方 / 内部接口" style="padding:0 8px;font-size:12px;">非官方接口</span>`;
   const metrics = (snap && snap.metrics) || [];
   let body = "";
   if (snap && snap.status === "ok") {
@@ -3262,7 +3427,7 @@ function renderProviderTile(desc, snap) {
   const when = src ? `${snap?.extra?.last_updated_iso ? "缓存更新于" : "更新于"} ${fmtWhen(src)}` : "";
   return `<div class="prov-tile">
     <div class="prov-head"><span class="prov-name">${escHtml(desc.label)}</span>
-      <span style="display:flex;gap:5px;">${badge}<span class="pill ${tone}" style="padding:1px 7px;font-size:10.5px;">${txt}</span></span></div>
+      <span style="display:flex;gap:4px;">${badge}<span class="pill ${tone}" style="padding:0 8px;font-size:12px;">${txt}</span></span></div>
     ${body}
     <div class="prov-foot">${escHtml(desc.description || "")}${when ? " · " + when : ""}</div>
   </div>`;
@@ -3283,7 +3448,7 @@ async function loadProviders(force = false) {
     (data.planned || []).forEach(p => {
       tiles.push(`<div class="prov-tile planned">
         <div class="prov-head"><span class="prov-name">${escHtml(p.label)}</span>
-          <span class="pill" style="padding:1px 7px;font-size:10.5px;">规划中 · ${escHtml(p.milestone)}</span></div>
+          <span class="pill" style="padding:0 8px;font-size:12px;">规划中 · ${escHtml(p.milestone)}</span></div>
         <div class="prov-foot">${escHtml(p.description)}</div></div>`);
     });
     grid.innerHTML = tiles.join("");
@@ -3352,11 +3517,11 @@ async function testProxy() {
   try {
     const r = await apiPost("/api/settings/proxy/test", body);
     box.textContent = r.ok
-      ? `✅ 连通正常 · HTTP ${r.status ?? "-"} · ${r.latency_ms ?? "-"} ms${r.detail ? " · " + r.detail : ""}`
-      : `❌ 连接失败：${r.error || "未知错误"}`;
+      ? `连通正常 · HTTP ${r.status ?? "-"} · ${r.latency_ms ?? "-"} ms${r.detail ? " · " + r.detail : ""}`
+      : `连接失败：${r.error || "未知错误"}`;
     box.style.color = r.ok ? "var(--text-emerald)" : "var(--text-crimson)";
   } catch (e) {
-    box.textContent = `❌ ${e.message}`;
+    box.textContent = `${e.message}`;
     box.style.color = "var(--text-crimson)";
   }
 }
@@ -3447,8 +3612,8 @@ function renderAccountCard(r) {
   const b = [];
   if (cur) b.push(`<span class="pill blue">当前使用</span>`);
   if (r.cli_active) b.push(`<span class="pill" title="colab 命令行的全局默认账号">CLI 默认</span>`);
-  if (acctData.hold_account === r.name) b.push(`<span class="pill amber">🔒 占卡中</span>`);
-  if (appState?.probe_account === r.name && !cur) b.push(`<span class="pill amber" title="${escHtml(appState.failover_note || "")}">🔁 自动切换使用中</span>`);
+  if (acctData.hold_account === r.name) b.push(`<span class="pill amber">占卡中</span>`);
+  if (appState?.probe_account === r.name && !cur) b.push(`<span class="pill amber" title="${escHtml(appState.failover_note || "")}">自动切换使用中</span>`);
   const blk = (appState?.account_blocks || {})[r.name];
   if (blk) b.push(`<span class="pill crimson">冷却 ${Math.ceil(blk.remaining_s / 60)} 分钟 · ${escHtml(blk.reason)}</span>`);
   const foList = (appState?.config?.failover_accounts || []).filter(n => n !== acctData.current);
@@ -3496,7 +3661,7 @@ function renderAccountCard(r) {
       <button class="btn btn-sm" data-act="login" data-name="${nm}">${a.ready === true ? "重新登录" : "登录 Colab"}</button>
       <button class="btn btn-sm" data-act="drive" data-name="${nm}">${d.ready ? "重新授权云盘" : "授权云盘"}</button>
       <button class="btn btn-sm" data-act="meta" data-name="${nm}">编辑</button>
-      ${vms && vms.used > 0 ? `<button class="btn btn-sm btn-danger" data-act="stop" data-name="${nm}">🛑 强杀 ${vms.used} 个 VM</button>` : ""}
+      ${vms && vms.used > 0 ? `<button class="btn btn-sm btn-danger" data-act="stop" data-name="${nm}">强杀 ${vms.used} 个 VM</button>` : ""}
       <button class="btn btn-sm btn-danger" data-act="remove" data-name="${nm}" ${cur ? "disabled title=\"当前使用中的账号不能删除\"" : ""}>删除</button>
     </div>
   </div>`;
@@ -3602,7 +3767,7 @@ function renderWizard() {
   if (w.step === "start") {
     const what = w.kind === "drive" ? "Google Drive 云盘（挂载云盘与存储额度）" : "Google Colab";
     body = `<h3>${OAUTH_TITLES[w.kind]}${who}</h3>${tabs}
-      <div class="oauth-hero"><div class="ring">🌐</div><b>推荐方式</b>
+      <div class="oauth-hero"><div class="ring"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/></svg></div><b>推荐方式</b>
         <p>将打开默认浏览器进行 Google 登录授权（${what}），授权后自动完成，无需复制授权码。</p></div>
       ${w.mode === "add" ? `<label class="fld">Google 邮箱（可选，用于在登录页预选账号）<input type="text" id="wzEmail" maxlength="254" placeholder="name@example.com" value="${escHtml(w.email || "")}" /></label>` : ""}
       ${err}
@@ -3611,14 +3776,14 @@ function renderWizard() {
   } else if (w.step === "waiting") {
     const fin = w.state === "finishing";
     body = `<h3>${OAUTH_TITLES[w.kind]}${who}</h3>${tabs}
-      <div class="oauth-hero"><div class="ring spin">${fin ? "🔐" : "⏳"}</div><b>${fin ? "正在完成登录..." : "等待浏览器授权"}</b>
+      <div class="oauth-hero"><div class="ring spin">${fin ? '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'}</div><b>${fin ? "正在完成登录..." : "等待浏览器授权"}</b>
         <p>${fin ? "已收到 Google 的授权，正在保存登录状态" : "已在默认浏览器打开 Google 登录页：选择账号并点「继续 / 允许」，完成后这里会自动进入下一步。"}</p></div>
       ${err}
-      <button class="btn btn-primary oauth-main" onclick="openExternal(acctWizard.url)" ${fin ? "disabled" : ""}>🌐 重新打开浏览器</button>
+      <button class="btn btn-primary oauth-main" onclick="openExternal(acctWizard.url)" ${fin ? "disabled" : ""}>重新打开浏览器</button>
       <div class="oauth-linklbl">授权链接</div>
       <div class="oauth-link"><code title="${escHtml(w.url || "")}">${escHtml(w.url || "")}</code>
-        <button class="btn btn-sm" onclick="copyText(acctWizard.url)">📋 复制授权链接</button></div>
-      <button class="btn oauth-ghost" onclick="oauthCheck(true)" ${dis}>✔ 我已授权，继续</button>
+        <button class="btn btn-sm" onclick="copyText(acctWizard.url)">复制授权链接</button></div>
+      <button class="btn oauth-ghost" onclick="oauthCheck(true)" ${dis}>我已授权，继续</button>
       ${w.kind !== "drive" ? `<details class="oauth-manual"><summary>自动回调失败？手动完成</summary>
         <p>如果浏览器授权后显示「无法访问此网站」，把地址栏里的完整网址（含 code=）粘贴到下面。</p>
         <label class="fld"><input type="text" id="wzCode" placeholder="http://localhost:.../?state=...&code=..." autocomplete="off" spellcheck="false" /></label>
@@ -3631,15 +3796,15 @@ function renderWizard() {
     body = `<h3>授权云盘（授权码方式）${who}</h3>
       <p>① 在浏览器打开下面的链接并同意；② 复制 Google 显示的授权码粘贴到下面。</p>
       <div class="oauth-link"><code>${escHtml(w.url || "")}</code>
-        <button class="btn btn-sm" onclick="openExternal(acctWizard.url)">🌐 打开</button>
-        <button class="btn btn-sm" onclick="copyText(acctWizard.url)">📋 复制</button></div>
-      <label class="fld" style="margin-top:10px;">授权码<input type="text" id="wzCode" placeholder="4/0A..." autocomplete="off" spellcheck="false" /></label>
+        <button class="btn btn-sm" onclick="openExternal(acctWizard.url)">打开</button>
+        <button class="btn btn-sm" onclick="copyText(acctWizard.url)">复制</button></div>
+      <label class="fld" style="margin-top:12px;">授权码<input type="text" id="wzCode" placeholder="4/0A..." autocomplete="off" spellcheck="false" /></label>
       ${err}
       <div class="modal-actions"><button class="btn" onclick="acctModalClose()" ${dis}>取消</button>
         <button class="btn btn-primary" onclick="driveLegacyFinish()" ${dis}>${w.busy ? "验证中..." : "完成授权"}</button></div>`;
   } else if (w.step === "offer-drive") {
-    body = `<h3>✅ Colab 登录成功 · ${escHtml(w.name)}</h3>
-      <div class="oauth-hero"><div class="ring">💾</div><b>继续授权 Google Drive？</b>
+    body = `<h3>Colab 登录成功 · ${escHtml(w.name)}</h3>
+      <div class="oauth-hero"><div class="ring"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="13" width="17" height="6" rx="1.5"/><path d="M5 13 7.5 5.5h9L19 13M16.5 16h.01"/></svg></div><b>继续授权 Google Drive？</b>
         <p>授权后可一键挂载云盘到 Colab，并在总览里看到这个账号的存储用量。同样是一键授权。</p></div>
       ${err}
       <button class="btn btn-primary oauth-main" onclick="startOAuth('drive', acctWizard.name, true)" ${dis}>授权云盘</button>
@@ -3709,12 +3874,12 @@ function oauthDone(r) {
   if (w.kind === "add" || w.kind === "login") {
     const row = (acctData?.accounts || []).find(x => x.name === w.name);
     if (w.kind === "add" || !(row && row.drive && row.drive.ready)) {
-      showToast(`✅ 已登录账号「${w.name}」`, "emerald");
+      showToast(`已登录账号「${w.name}」`, "emerald");
       Object.assign(w, { step: "offer-drive", error: "" });
       return renderWizard();
     }
   }
-  showToast(w.kind === "drive" ? `✅ 「${w.name}」云盘授权成功` : `✅ 「${w.name}」Colab 登录成功`, "emerald");
+  showToast(w.kind === "drive" ? `「${w.name}」云盘授权成功` : `「${w.name}」Colab 登录成功`, "emerald");
   acctModalClose();
 }
 
@@ -3755,7 +3920,7 @@ async function driveLegacyFinish() {
   try {
     await apiPost("/api/accounts/drive-finish", { name: w.name, code });
     w.changed = true;
-    showToast(`✅ 「${w.name}」云盘授权成功`, "emerald");
+    showToast(`「${w.name}」云盘授权成功`, "emerald");
     w.busy = false;
     acctModalClose();
   } catch (e) {
@@ -3802,7 +3967,7 @@ function openRemoveAccount(name, detail = "") {
   acctModalOpen(`<h3>删除账号 · ${escHtml(name)}</h3>
     <p>将删除这个账号在本机的 Colab 登录凭据、云盘授权与会话记录（colab-ext 的 profile），不会影响 Google 账号本身。
        有运行中 VM 或本地会话时会被拒绝。</p>
-    ${detail ? `<div class="modal-err">⚠️ ${escHtml(detail)}</div>` : ""}
+    ${detail ? `<div class="modal-err">${escHtml(detail)}</div>` : ""}
     <label class="fld">请输入账号名 <b>${escHtml(name)}</b> 确认<input type="text" id="rmConfirm" autocomplete="off" /></label>
     <div id="rmErr" class="modal-err"></div>
     <div class="modal-actions"><button class="btn" onclick="acctModalClose()">取消</button>
@@ -3959,10 +4124,10 @@ function webButtons(name, connected) {
   if (!hasFlowBridge()) return "";
   const nm = escHtml(name);
   return connected
-    ? `<button class="btn btn-sm" data-act="flow-refresh" data-name="${nm}" title="立即读取">🔄</button>
-       <button class="btn btn-sm" data-act="flow-connect" data-name="${nm}" title="打开专用浏览器窗口重新登录">🔑</button>
+    ? `<button class="btn btn-sm" data-act="flow-refresh" data-name="${nm}" title="立即读取"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11A7.5 7.5 0 0 0 6 6.8L4.5 8.5M4.5 4.5v4h4M4.5 13A7.5 7.5 0 0 0 18 17.2l1.5-1.7M19.5 19.5v-4h-4"/></svg></button>
+       <button class="btn btn-sm" data-act="flow-connect" data-name="${nm}" title="打开专用浏览器窗口重新登录"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="3.5"/><path d="m10.5 12.5 8-8M16 7l2.5 2.5M14 9l2 2"/></svg></button>
        <button class="btn btn-sm" data-act="flow-disconnect" data-name="${nm}" title="删除这个账号的专用浏览器配置">断开</button>`
-    : `<button class="btn btn-sm btn-primary" data-act="flow-connect" data-name="${nm}">🔗 连接</button>`;
+    : `<button class="btn btn-sm btn-primary" data-act="flow-connect" data-name="${nm}">连接</button>`;
 }
 
 // Flow / Cloud credits on an account card: tiles for the numbers, one line for state + web-reading buttons.
@@ -3983,9 +4148,9 @@ function acctWeb(snaps, name) {
       if (fx.stale) msgs.push(`<span style="color:var(--text-amber);">Flow 数据较旧</span>`);
     } else if (f?.status === "error") {
       const last = typeof fx.last_credits === "number" ? `（上次 ${fx.last_credits}）` : "";
-      msgs.push(`🎬 Flow：<span style="color:var(--text-crimson);">${escHtml(f.error || "读取失败")}</span>${last}`);
+      msgs.push(`Flow：<span style="color:var(--text-crimson);">${escHtml(f.error || "读取失败")}</span>${last}`);
     } else {
-      msgs.push(`🎬 Flow 积分：${connected ? "已连接，等待首次读取" : "未连接"}`);
+      msgs.push(`Flow 积分：${connected ? "已连接，等待首次读取" : "未连接"}`);
     }
   }
   if (cfg.gcp_credits_on) {
@@ -3993,13 +4158,13 @@ function acctWeb(snaps, name) {
       tiles.push(m => gcpTile(g.metrics[0], gx, "Cloud 赠金", m, false));
       when = when || gx.checked_at_iso;
     } else if (g?.status === "ok") {
-      msgs.push(`☁️ Cloud 赠金：<span style="color:var(--text-amber);">${escHtml(gx.state_text || "未领取")}</span>
+      msgs.push(`Cloud 赠金：<span style="color:var(--text-amber);">${escHtml(gx.state_text || "未领取")}</span>
         <a style="cursor:pointer;color:var(--text-blue);" onclick="openExternal('${escHtml(gx.setup_url || "https://developers.google.com/program/my-benefits")}')">去领取 ↗</a>`);
       when = when || gx.checked_at_iso;
     } else if (g?.status === "error") {
-      msgs.push(`☁️ Cloud 赠金：<span style="color:var(--text-crimson);">${escHtml(g.error || "读取失败")}</span>`);
+      msgs.push(`Cloud 赠金：<span style="color:var(--text-crimson);">${escHtml(g.error || "读取失败")}</span>`);
     } else {
-      msgs.push(`☁️ Cloud 赠金：${connected ? "已连接，等待首次读取（约 30 秒）" : "未连接"}`);
+      msgs.push(`Cloud 赠金：${connected ? "已连接，等待首次读取（约 30 秒）" : "未连接"}`);
     }
   }
   const btns = webButtons(name, connected);
@@ -4013,7 +4178,7 @@ async function flowConnect(name) {
   const r = await window.pywebview.api.flow_connect(name);
   if (!r?.ok) return showToast(r?.error || "无法打开浏览器", "crimson");
   flowConnected[name] = true;
-  showToast(`已打开专用 Edge 窗口：请用「${name}」对应的 Google 账号登录，登录后关闭窗口，再点 🔄 读取`, "amber");
+  showToast(`已打开专用 Edge 窗口：请用「${name}」对应的 Google 账号登录，登录后关闭窗口，再点刷新按钮读取`, "amber");
   renderAccounts();
 }
 
@@ -4098,7 +4263,7 @@ async function loadBenefits(force = false) {
       const [tone, txt] = BN_STATUS[b.status] || ["", b.status];
       const span = b.provider === "antigravity" && b.snapshot?.status === "ok" && (b.snapshot.metrics || []).length > 2;
       return `<div class="bn-tile ${b.status === "planned" ? "planned" : ""}${span ? " span2" : ""}">
-        <div class="prov-head"><span class="prov-name">${escHtml(b.name)}</span><span class="pill ${tone}" style="padding:1px 7px;font-size:10.5px;">${txt}</span></div>
+        <div class="prov-head"><span class="prov-name">${escHtml(b.name)}</span><span class="pill ${tone}" style="padding:0 8px;font-size:12px;">${txt}</span></div>
         <div class="bn-allow">${escHtml(b.allowance)}${b.period ? `<span>${escHtml(b.period)}</span>` : ""}</div>
         ${benefitLive(b)}
         <div class="bn-actions"><button class="btn btn-sm" data-url="${escHtml(b.url)}">↗ 打开官方页面</button></div>
@@ -4149,7 +4314,7 @@ function renderAgTable(rows) {
 function fmtDate(iso) { return iso ? String(iso).slice(0, 10) : "--"; }
 
 function lineChart(series) {
-  if (!series || series.length < 2) return `<div class="card-sub" style="padding:18px 0;">记录还不够画曲线：每 30 分钟会读取一次，过几次就有了</div>`;
+  if (!series || series.length < 2) return `<div class="card-sub" style="padding:20px 0;">记录还不够画曲线：每 30 分钟会读取一次，过几次就有了</div>`;
   const W = 600, H = 120, P = 6;
   const xs = series.map(p => p[0]), ys = series.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -4184,7 +4349,7 @@ async function renderQuotaDetails(data) {
       ${fs?.status === "error" ? `<div class="prov-err">${escHtml(fs.error || "")}</div>` : ""}
       ${lineChart(series)}
       <div class="dt-actions">
-        <button class="btn btn-sm btn-primary" onclick="openFlowLoggedIn('${escHtml(data.account)}')">🌐 打开 Flow（已登录）</button>
+        <button class="btn btn-sm btn-primary" onclick="openFlowLoggedIn('${escHtml(data.account)}')">打开 Flow（已登录）</button>
         <span class="form-desc">余额低于</span>
         <input type="number" min="0" max="100000" step="10" value="${Number(cfg.flow_low_threshold ?? 100)}" style="width:90px;"
           onchange="updateCfg({flow_low_threshold: Number(this.value)})" />
@@ -4236,8 +4401,8 @@ async function renderQuotaDetails(data) {
       <div class="stack-bar">${segs.map(([l, v, c]) => `<i title="${l} ${fmtBytes(v)}" style="width:${Math.max(0, v / limit * 100).toFixed(2)}%;background:${c};"></i>`).join("")}</div>
       <div class="legend">${segs.map(([l, v, c]) => `<span style="--c:${c}">${l}<b>${fmtBytes(v)}</b></span>`).join("")}</div>
       <div class="dt-actions">
-        <button class="btn btn-sm" onclick="openExternal('https://drive.google.com/drive/trash')">🗑 打开回收站 ↗</button>
-        <button class="btn btn-sm" onclick="openExternal('https://one.google.com/storage')">📊 管理存储空间 ↗</button>
+        <button class="btn btn-sm" onclick="openExternal('https://drive.google.com/drive/trash')">打开回收站 ↗</button>
+        <button class="btn btn-sm" onclick="openExternal('https://one.google.com/storage')">管理存储空间 ↗</button>
         ${(trash?.used || 0) > 1024 ** 3 ? `<span class="form-desc" style="color:var(--text-amber);">回收站占用 ${fmtBytes(trash.used)}，清空后可释放空间</span>` : ""}
       </div>`;
   }
@@ -4254,7 +4419,7 @@ async function openFlowLoggedIn(account) {
 }
 
 // ---------------------------------------------------------------- Self check (M4)
-const SC_ICON = { ok: "✅", warn: "⚠️", fail: "❌", info: "ℹ️" };
+const SC_ICON = { ok: "emerald", warn: "amber", fail: "crimson", info: "muted" };
 let selfCheckLoading = false;
 
 async function loadSelfCheck(force = false) {
@@ -4282,9 +4447,9 @@ function renderSelfCheck(data) {
   document.getElementById("scSub").textContent =
     `后端 ${data.version}${data.probe_disabled ? "（只读模式）" : ""} · 通过 ${c.ok || 0} · 警告 ${c.warn || 0} · 失败 ${c.fail || 0} · 提示 ${c.info || 0}`;
   document.getElementById("scList").innerHTML = (data.checks || []).map(r => `<div class="sc-row">
-      <div class="sc-icon">${SC_ICON[r.status] || "•"}</div>
+      <div class="sc-icon"><i class="sc-dot ${SC_ICON[r.status] || "muted"}"></i></div>
       <div class="sc-label">${escHtml(r.label)}</div>
-      <div><div class="sc-detail">${escHtml(r.detail)}</div>${r.fix ? `<div class="sc-fix">👉 ${escHtml(r.fix)}</div>` : ""}</div>
+      <div><div class="sc-detail">${escHtml(r.detail)}</div>${r.fix ? `<div class="sc-fix">${escHtml(r.fix)}</div>` : ""}</div>
     </div>`).join("");
   const problems = (c.fail || 0) + (c.warn || 0);
   const badge = document.getElementById("navCheckBadge");
@@ -4294,7 +4459,7 @@ function renderSelfCheck(data) {
   const sig = (data.checks || []).filter(r => r.status === "fail").map(r => r.id).join(",");
   if (c.fail && localStorage.getItem("gamCheckDismissed") !== sig) {
     document.getElementById("checkBannerText").textContent =
-      `⚠️ 环境自检发现 ${c.fail} 个问题：${(data.checks || []).filter(r => r.status === "fail").map(r => r.label).join("、")}`;
+      `环境自检发现 ${c.fail} 个问题：${(data.checks || []).filter(r => r.status === "fail").map(r => r.label).join("、")}`;
     banner.dataset.sig = sig;
     banner.classList.add("show");
   } else {
@@ -4323,13 +4488,13 @@ function connectSSE() {
       const a = JSON.parse(e.data);
       if (a.kind === "locked") {
         playChime(true);
-        showToast(`🔒 已自动抢占并锁定 ${a.gpu}！${appState?.config?.auto_mount_drive ? "正在挂载 Google Drive..." : "请在倒计时内认领使用"}`, "amber");
+        showToast(`已自动抢占并锁定 ${a.gpu}！${appState?.config?.auto_mount_drive ? "正在挂载 Google Drive..." : "请在倒计时内认领使用"}`, "amber");
         if (window.pywebview?.api?.on_gpu_locked) {
           window.pywebview.api.on_gpu_locked(a);
         }
       } else if (a.kind === "hit") {
         playChime(false);
-        showToast(`✅ 探测到 ${a.gpu} 有卡！`, "emerald");
+        showToast(`探测到 ${a.gpu} 有卡！`, "emerald");
       } else if (a.kind === "released") {
         showToast(a.detail || "锁定实例已释放", "emerald");
       }

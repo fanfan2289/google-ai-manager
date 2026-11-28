@@ -12,6 +12,7 @@ This repository (`google-ai-manager`) is collaboratively developed by multiple A
 - **Backend Daemon & Anti-Ghost-Billing Core (`scripts/colab_gpu_monitor.py`, `scripts/colab_meter.py`)**
   - Runs inside WSL2 Ubuntu using `google-colab-cli`'s `uv` tool venv (`~/.local/share/uv/tools/google-colab-cli/bin/python`).
   - Serves `scripts/monitor_ui.html`, REST APIs (`/api/health`, `/api/state`, `/api/probe-now`, `/api/grab-now`, `/api/hold/*` incl. `run-command` / `mount-drive`, `/api/job/{log,stop}`, `/api/stop-all`, `/api/shutdown`), and SSE (`/api/events`) on `127.0.0.1:8765`.
+  - **UI rule**: every change to `scripts/monitor_ui.html` follows [DESIGN.md](./DESIGN.md) (type scale, 4px grid, one accent colour, one box level, line-SVG icons, motion) and must pass `scripts/design_lint.py` plus a rendered check on the read-only 8766 backend.
   - Persists probe history in `logs/gpu_monitor.db`, user config in `logs/gpu_monitor_config.json`, and active lock state in `logs/active_hold.json`.
 - **Quota Providers (`providers/`)**
   - `base.py`: `QuotaProvider` interface → `ProviderSnapshot` of generic `Metric`s (read-only, never carry tokens). `ProviderHub` (`__init__.py`) caches per (provider, account), serialises refreshes and converts exceptions into `status="error"` snapshots.
@@ -85,6 +86,9 @@ Next:
 
 # WSL backend syntax check
 wsl.exe -d Ubuntu -e bash -lc 'bash -n scripts/wsl_run_remote.sh && $HOME/.local/share/uv/tools/google-colab-cli/bin/python -m py_compile scripts/colab_gpu_monitor.py scripts/colab_meter.py'
+
+# UI design lint (DESIGN.md: type scale, 4px grid, radius, gradients, emoji, transitions; must report 0)
+.\.venv-desktop\Scripts\python.exe scripts\design_lint.py
 
 # Offline unit tests (no network / Colab / credentials)
 .\.venv-desktop\Scripts\python.exe -m unittest discover -s tests -v
