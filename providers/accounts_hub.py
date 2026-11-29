@@ -376,7 +376,8 @@ class AccountsHub:
                                 stdin=subprocess.DEVNULL, bufsize=1, start_new_session=True)
 
     def _oauth_public(self, job: dict[str, Any]) -> dict[str, Any]:
-        return {k: job.get(k) for k in ("id", "kind", "state", "url", "account", "error", "started_at")}
+        return {k: job.get(k) for k in ("id", "kind", "state", "url", "account", "email", "duplicate", "error",
+                                        "started_at")}
 
     def start_oauth(self, kind: str, name: str | None = None, email: str | None = None) -> dict[str, Any]:
         """Start a browser sign-in that completes by itself through a localhost callback.
@@ -469,12 +470,33 @@ class AccountsHub:
             elif job["kind"] == "login":
                 self._drop_pending_login(job["account"])
 
+    def find_by_email(self, email: str | None, exclude: str | None = None) -> str | None:
+        """The profile already signed in with this Google e-mail (one e-mail = one account)."""
+        want = (email or "").strip().lower()
+        if not want:
+            return None
+        for name in self.names():
+            if name != exclude and (self.email_of(name) or "").lower() == want:
+                return name
+        return None
+
     def _oauth_finalize(self, job: dict[str, Any]) -> None:
-        """After a successful "add": rename the temporary profile after the Google e-mail."""
+        """After a successful "add": rename the temporary profile after the Google e-mail.
+
+        If that e-mail already has a profile, the new one is dropped instead of creating a
+        second account for the same person; the job then points at the existing profile.
+        """
         temp = job.get("temp")
         if not temp:
+            job["email"] = self.email_of(job["account"])
             return
         email = self.email_of(temp)
+        job["email"] = email
+        dup = self.find_by_email(email, exclude=temp)
+        if dup:
+            self._cleanup_temp(temp)
+            job.update(account=dup, temp=None, duplicate=True)
+            return
         new = derive_account_name(email, [n for n in self.names() if n != temp])
         if new != temp:
             self._cli(["account", "rename", temp, new])

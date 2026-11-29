@@ -8,7 +8,7 @@
 **Google AI Pro** users. It gathers the monthly allowances of one or more Google accounts into one
 panel and adds Colab GPU grabbing with strict anti-ghost-billing guards.
 
-Current version: **v2.9.1**
+Current version: **v2.9.4**
 
 ## Features
 

@@ -1109,6 +1109,24 @@
   .acct-note.web-line { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; white-space: normal; }
   .web-line .web-btns { display: flex; gap: 8px; margin-left: auto; }
   .acct-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  /* one e-mail = one account: each service it is authorised for is one row */
+  .svc-list { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+  .svc-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+             min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .svc-row:last-child { border-bottom: 0; }
+  .svc-name { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+  .svc-state { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--text-dim); }
+  .svc-state .pill { padding: 0 8px; font-size: 12px; flex: none; }
+  .svc-state .svc-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .svc-btns { display: flex; gap: 8px; }
+  .svc-wide { grid-column: 2 / -1; min-width: 0; }
+  .wz-svcs { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+  .wz-svc { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 14px; color: var(--text); }
+  .wz-svc .wz-sub { margin-left: auto; font-size: 12px; color: var(--text-dim); }
+  .wz-svc input { margin: 0; width: 16px; height: 16px; flex: none; }
+  .wz-svc .pill { padding: 0 8px; font-size: 12px; flex: none; }
+  label.wz-svc { cursor: pointer; }
   .acct-agg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 12px; color: var(--text-muted);
               margin: -4px 0 12px; padding: 8px 12px; border-radius: 8px; background: rgba(148, 163, 184, 0.06); }
   .acct-agg b { font-family: var(--mono); color: var(--text-strong); }
@@ -1560,7 +1578,7 @@
           <div class="card-header">
             <div>
               <div class="card-title">Google 账号</div>
-              <div class="card-sub">账号凭据由 colab-ext 保存在 WSL 本机（0600）；显示名称 / 标签 / 备注保存在 ~/.google-ai-manager/，均不进仓库</div>
+              <div class="card-sub">一个 Google 邮箱就是一个账号，各项服务分别授权。凭据只保存在本机，不进仓库</div>
             </div>
             <div style="display:flex;gap:8px;">
               <button class="btn btn-sm" onclick="loadAccounts(true)">刷新</button>
@@ -3684,7 +3702,6 @@ function renderAccountCard(r) {
   const b = [];
   if (cur) b.push(`<span class="pill blue" title="Colab 探测、抢卡使用的账号；在 Colab 页面右上角切换">Colab 抢卡账号</span>`);
   const agRow = (agAccounts || []).find(x => x.hub_name === r.name);
-  if (agRow?.extra?.current_in_tools) b.push(`<span class="pill blue">Antigravity 在用</span>`);
   if (r.cli_active) b.push(`<span class="pill" title="colab 命令行的全局默认账号">CLI 默认</span>`);
   if (acctData.hold_account === r.name) b.push(`<span class="pill amber">占卡中</span>`);
   if (appState?.probe_account === r.name && !cur) b.push(`<span class="pill amber" title="${escHtml(appState.failover_note || "")}">自动切换使用中</span>`);
@@ -3692,43 +3709,61 @@ function renderAccountCard(r) {
   if (blk) b.push(`<span class="pill crimson">冷却 ${Math.ceil(blk.remaining_s / 60)} 分钟 · ${escHtml(blk.reason)}</span>`);
   const foList = (appState?.config?.failover_accounts || []).filter(n => n !== acctData.current);
   if (appState?.config?.failover_on && foList.includes(r.name)) b.push(`<span class="pill">备用 #${foList.indexOf(r.name) + 1}</span>`);
-  const a = r.auth || {};
-  if (a.ready === true) b.push(`<span class="pill emerald">Colab 已授权</span>`);
-  else if (a.pending) b.push(`<span class="pill amber">登录待完成</span>`);
-  else if (a.ready === null || a.ready === undefined) b.push(`<span class="pill amber" title="${escHtml(a.storage || "")}">Colab 状态未知</span>`);
-  else b.push(`<span class="pill crimson">Colab 未登录</span>`);
-  const d = r.drive || {};
-  const storBad = snaps.google_storage && snaps.google_storage.status === "unauthorized";
-  if (d.ready && storBad) b.push(`<span class="pill crimson" title="${escHtml(snaps.google_storage.error || "")}">云盘需重新授权</span>`);
-  else if (d.ready) b.push(`<span class="pill emerald">${d.shared ? `云盘 → ${escHtml(d.account)}` : "云盘已授权"}</span>`);
-  else if (d.pending) b.push(`<span class="pill amber">云盘授权待完成</span>`);
-  else b.push(`<span class="pill">云盘未授权</span>`);
   if ((r.sessions || []).length) b.push(`<span class="pill amber" title="${escHtml(r.sessions.join(", "))}">${r.sessions.length} 个本地会话</span>`);
   (meta.tags || []).forEach(t => b.push(`<span class="pill">#${escHtml(t)}</span>`));
   const loading = !acctOverview;
   if (vms && vms.used > 0) b.push(`<span class="pill amber" style="cursor:pointer;" onclick="switchView('sessions')" title="在 Colab 会话页查看或停止">${vms.used} 个实例运行中${burn && burn.used ? ` · ${burn.used.toFixed(2)} CCU/hr` : ""} ↗</span>`);
   const nm = escHtml(r.name);
   const web = acctWeb(snaps, r.name);
+  const storBad = snaps.google_storage && snaps.google_storage.status === "unauthorized";
   return `<div class="acct-card${cur ? " current" : ""}">
     <div class="acct-card-head">
       <span class="acct-dot ${escHtml(meta.color || "")}"></span>
       <div style="min-width:0;">
-        <div class="acct-title">${escHtml(meta.label || r.name)}</div>
-        <div class="acct-sub">${meta.label ? nm + " · " : ""}${escHtml(r.email || "邮箱未知")}</div>
+        <div class="acct-title">${escHtml(meta.label || r.email || r.name)}</div>
+        ${meta.label || !r.email ? `<div class="acct-sub">${escHtml(r.email || `${r.name} · 邮箱未知`)}</div>` : ""}
       </div>
     </div>
-    <div class="acct-badges">${b.join("")}</div>
-    ${web.note}
+    ${b.length ? `<div class="acct-badges">${b.join("")}</div>` : ""}
+    <div class="svc-list">${acctServiceRows(r, snaps, agRow, web).join("")}</div>
     ${colabErr && !loading ? `<div class="prov-err">Colab：${escHtml(colabErr)}</div>` : ""}
     ${storBad && !loading ? `<div class="prov-err">云盘：${escHtml(snaps.google_storage.error || "")}</div>` : ""}
     ${meta.note ? `<div class="acct-note">${escHtml(meta.note)}</div>` : ""}
     <div class="acct-actions">
-      <button class="btn btn-sm" data-act="login" data-name="${nm}">${a.ready === true ? "重新登录" : "登录 Colab"}</button>
-      <button class="btn btn-sm" data-act="drive" data-name="${nm}">${d.ready ? "重新授权云盘" : "授权云盘"}</button>
       <button class="btn btn-sm" data-act="meta" data-name="${nm}">编辑</button>
       <button class="btn btn-sm btn-danger" data-act="remove" data-name="${nm}" ${cur ? "disabled title=\"当前使用中的账号不能删除\"" : ""}>删除</button>
     </div>
   </div>`;
+}
+
+// One Google e-mail = one account; every service it can be authorised for is a row with its own action.
+function acctServiceRows(r, snaps, agRow, web) {
+  const nm = escHtml(r.name);
+  const row = (name, state, btns = "") =>
+    `<div class="svc-row"><span class="svc-name">${name}</span><div class="svc-state">${state}</div><div class="svc-btns">${btns}</div></div>`;
+  const rows = [];
+  const a = r.auth || {};
+  const colabState = a.ready === true ? `<span class="pill emerald">已授权</span>`
+    : a.pending ? `<span class="pill amber">登录待完成</span>`
+    : a.ready === null || a.ready === undefined ? `<span class="pill amber" title="${escHtml(a.storage || "")}">状态未知</span>`
+    : `<span class="pill crimson">未登录</span>`;
+  rows.push(row("Colab", colabState,
+    `<button class="btn btn-sm${a.ready === true ? "" : " btn-primary"}" data-act="login" data-name="${nm}">${a.ready === true ? "重新登录" : "登录"}</button>`));
+  const d = r.drive || {};
+  const storBad = snaps.google_storage && snaps.google_storage.status === "unauthorized";
+  const driveState = d.ready && storBad ? `<span class="pill crimson" title="${escHtml(snaps.google_storage.error || "")}">需重新授权</span>`
+    : d.ready ? `<span class="pill emerald">已授权</span>${d.shared ? `<span class="svc-hint">使用 ${escHtml(d.account)} 的云盘</span>` : ""}`
+    : d.pending ? `<span class="pill amber">授权待完成</span>`
+    : `<span class="pill">未授权</span><span class="svc-hint">挂载云盘、读取存储额度</span>`;
+  rows.push(row("Google Drive", driveState,
+    `<button class="btn btn-sm${d.ready && !storBad ? "" : " btn-primary"}" data-act="drive" data-name="${nm}">${d.ready ? "重新授权" : "授权"}</button>`));
+  const agState = agRow
+    ? `<span class="pill emerald">已关联</span><span class="svc-hint">${agRow.extra?.current_in_tools ? "IDE 正在使用" : "按邮箱自动关联"}</span>`
+    : `<span class="pill">未关联</span><span class="svc-hint">在 Antigravity 中登录这个邮箱后自动关联</span>`;
+  rows.push(row("Antigravity", agState,
+    agRow ? `<button class="btn btn-sm" onclick="switchView('antigravity')">查看额度</button>` : ""));
+  if (web.note) rows.push(`<div class="svc-row"><span class="svc-name">网页读取</span><div class="svc-wide">${web.note}</div></div>`);
+  return rows;
 }
 
 function renderAccounts() {
@@ -3822,7 +3857,34 @@ function renderWizard() {
   const who = w.name && w.mode !== "add" ? ` · ${escHtml(w.name)}` : "";
   const tabs = `<div class="oauth-tabs"><span class="on">OAuth 授权</span></div>`;
   let body = "";
-  if (w.step === "start") {
+  if (w.step === "start" && w.mode === "add") {
+    body = `<h3>添加 Google 账号</h3>
+      <p class="form-desc">一个 Google 邮箱就是一个账号。先用它登录 Colab 建立账号，其他服务分别授权，以后也可以在账号卡片上单独补授权。</p>
+      <label class="fld">Google 邮箱<input type="text" id="wzEmail" maxlength="254" placeholder="name@example.com" value="${escHtml(w.email || "")}" /></label>
+      <div class="wz-svcs">
+        <div class="wz-svc">Colab<span class="wz-sub">用于建立账号</span><span class="pill blue">必需</span></div>
+        <label class="wz-svc">Google Drive 云盘<span class="wz-sub">挂载云盘、存储额度</span><input type="checkbox" id="wzDrive" ${w.wantDrive === false ? "" : "checked"} /></label>
+        <div class="wz-svc">Antigravity<span class="wz-sub">按邮箱自动关联</span><span class="pill">无需授权</span></div>
+      </div>
+      ${err}
+      <button class="btn btn-primary oauth-main" onclick="beginOAuth()" ${dis}>${w.busy ? "正在打开浏览器..." : "用浏览器登录 Google"}</button>
+      <div class="modal-actions"><button class="btn" onclick="acctModalClose()" ${dis}>取消</button></div>`;
+  } else if (w.step === "done") {
+    const want = (w.signedEmail || "").toLowerCase();
+    const ag = want && (agAccounts || []).find(x => String(x.extra?.email || "").toLowerCase() === want);
+    const line = (name, ok, txt, btn = "") => `<div class="wz-svc">${name}<span class="wz-sub">${txt}</span>${btn || (ok ? '<span class="pill emerald">完成</span>' : '<span class="pill">未授权</span>')}</div>`;
+    body = `<h3>${w.duplicate ? "这个邮箱已经添加过" : "账号已添加"} · ${escHtml(w.signedEmail || w.name)}</h3>
+      ${w.duplicate ? `<p class="form-desc">没有重复创建：它就是已有的账号「${escHtml(w.name)}」。需要刷新登录时，在它的卡片上点 Colab「重新登录」。</p>` : ""}
+      ${w.mismatch ? `<div class="modal-err">${escHtml(w.mismatch)}</div>` : ""}
+      <div class="wz-svcs">
+        ${line("Colab", !w.duplicate, w.duplicate ? "沿用原有登录" : "已登录")}
+        ${line("Google Drive", !!w.driveDone, w.driveDone ? "已授权" : "可稍后在账号卡片上授权",
+          w.driveDone ? "" : `<button class="btn btn-sm" onclick="startOAuth('drive', acctWizard.name, true)">授权</button>`)}
+        <div class="wz-svc">Antigravity<span class="wz-sub">${ag ? "本机 Antigravity 有这个邮箱的数据" : "在 Antigravity 中登录这个邮箱后自动关联"}</span>${ag ? '<span class="pill emerald">已关联</span>' : '<span class="pill">未关联</span>'}</div>
+      </div>
+      ${err}
+      <div class="modal-actions"><button class="btn btn-primary" onclick="acctModalClose()">完成</button></div>`;
+  } else if (w.step === "start") {
     const what = w.kind === "drive" ? "Google Drive 云盘（挂载云盘与存储额度）" : "Google Colab";
     body = `<h3>${OAUTH_TITLES[w.kind]}${who}</h3>${tabs}
       <div class="oauth-hero"><div class="ring"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/></svg></div><b>推荐方式</b>
@@ -3881,15 +3943,34 @@ function openAddAccount() {
 
 function startOAuth(kind, name, chained = false) {
   oauthStopPoll();
-  const changed = acctWizard?.changed;
-  acctWizard = { mode: chained ? "add-drive" : kind, kind, step: "start", name, changed };
-  if (chained) return beginOAuth();
+  const prev = acctWizard || {};
+  acctWizard = { mode: chained ? "add-drive" : kind, kind, step: "start", name, changed: prev.changed };
+  if (chained) {
+    // keep what the add-account summary needs to show after the Drive step
+    Object.assign(acctWizard, { signedEmail: prev.signedEmail, mismatch: prev.mismatch, duplicate: prev.duplicate,
+      summary: prev.mode === "add" || prev.summary });
+    return beginOAuth();
+  }
   renderWizard();
+}
+
+function acctByEmail(email) {
+  const want = (email || "").trim().toLowerCase();
+  return want ? (acctData?.accounts || []).find(x => (x.email || "").toLowerCase() === want) : null;
 }
 
 async function beginOAuth() {
   const w = acctWizard;
-  if (w.mode === "add") w.email = document.getElementById("wzEmail")?.value.trim() || "";
+  if (w.mode === "add") {
+    w.email = document.getElementById("wzEmail")?.value.trim() || "";
+    w.wantDrive = Boolean(document.getElementById("wzDrive")?.checked);
+    if (w.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(w.email)) { w.error = "邮箱格式不正确"; return renderWizard(); }
+    const have = acctByEmail(w.email);
+    if (have) {
+      w.error = `这个邮箱已经是账号「${have.meta?.label || have.name}」，不用重复添加；需要时在它的卡片上重新登录或补授权。`;
+      return renderWizard();
+    }
+  }
   w.busy = true; w.error = ""; renderWizard();
   try {
     const r = await apiPost("/api/accounts/oauth-start", { kind: w.kind, name: w.kind === "add" ? "" : w.name, email: w.email || "" });
@@ -3929,7 +4010,24 @@ function oauthDone(r) {
   w.changed = true;
   w.name = r.account || w.name;
   w.jobId = null;
-  if (w.kind === "add" || w.kind === "login") {
+  if (w.kind === "add") {
+    w.signedEmail = r.email || w.email || "";
+    w.duplicate = Boolean(r.duplicate);
+    w.mismatch = w.email && r.email && w.email.toLowerCase() !== r.email.toLowerCase()
+      ? `浏览器里登录的是 ${r.email}，不是填写的 ${w.email}；账号按实际登录的邮箱建立。` : "";
+    showToast(w.duplicate ? "这个邮箱已经添加过，没有重复创建" : `已添加 ${w.signedEmail || w.name}`, w.duplicate ? "amber" : "emerald");
+    const row = (acctData?.accounts || []).find(x => x.name === w.name);
+    w.driveDone = Boolean(row?.drive?.ready);
+    if (w.wantDrive && !w.duplicate) return startOAuth("drive", w.name, true);
+    Object.assign(w, { step: "done", error: "" });
+    return renderWizard();
+  }
+  if (w.kind === "drive" && w.summary) {
+    showToast("云盘授权成功", "emerald");
+    Object.assign(w, { step: "done", driveDone: true, error: "" });
+    return renderWizard();
+  }
+  if (w.kind === "login") {
     const row = (acctData?.accounts || []).find(x => x.name === w.name);
     if (w.kind === "add" || !(row && row.drive && row.drive.ready)) {
       showToast(`已登录账号「${w.name}」`, "emerald");
@@ -3980,6 +4078,7 @@ async function driveLegacyFinish() {
     w.changed = true;
     showToast(`「${w.name}」云盘授权成功`, "emerald");
     w.busy = false;
+    if (w.summary) { Object.assign(w, { step: "done", driveDone: true, error: "" }); return renderWizard(); }
     acctModalClose();
   } catch (e) {
     w.busy = false; w.error = e.message; renderWizard();

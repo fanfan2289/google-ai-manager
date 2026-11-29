@@ -336,6 +336,40 @@ class OAuthJobTests(_HubCase):
         self.assertFalse(any(n.startswith(TEMP_PREFIX) for n in reg))
         del orig_popen
 
+    def test_add_with_known_email_reuses_existing_account(self) -> None:
+        reg = self.backend.reg["accounts"]
+        reg["main"] = {**(reg.get("main") or {}), "email": "Alice@example.com"}
+        removed = []
+
+        def on_cli(args):
+            if args[:2] == ["account", "add"]:
+                reg[args[2]] = {}
+            if args[:2] == ["account", "remove"]:
+                removed.append(args[2])
+                reg.pop(args[2], None)
+            if args[:2] == ["account", "rename"]:
+                raise AssertionError("a duplicate must not be renamed into a second account")
+
+        lines = [json.dumps({"event": "url", "url": AUTH_URL}), json.dumps({"event": "done"})]
+
+        def popen(argv):
+            reg[argv[2]]["email"] = "alice@example.com"
+            return FakeProc(lines)
+
+        self.hub._runner = lambda args, timeout: (on_cli(args), subprocess.CompletedProcess(args, 0, AUTH_URL, ""))[1]
+        self.hub._popen = popen
+        job = self.hub.start_oauth("add")
+        for _ in range(50):
+            st = self.hub.oauth_status(job["id"])
+            if st["state"] in ("done", "error"):
+                break
+            time.sleep(0.05)
+        self.assertEqual((st["state"], st["account"], st["duplicate"]), ("done", "main", True))
+        self.assertTrue(removed and removed[0].startswith(TEMP_PREFIX))
+        self.assertFalse(any(n.startswith(TEMP_PREFIX) for n in reg))
+        self.assertEqual(self.hub.find_by_email("ALICE@example.com"), "main")
+        self.assertIsNone(self.hub.find_by_email(""))
+
     def test_failed_add_removes_temp_profile(self) -> None:
         reg = self.backend.reg["accounts"]
         removed = []
