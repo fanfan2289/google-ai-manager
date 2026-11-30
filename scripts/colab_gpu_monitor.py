@@ -51,7 +51,7 @@ UI_HTML_PATH = SCRIPT_DIR / "monitor_ui.html"
 STATIC_DIR = SCRIPT_DIR / "static"
 STATIC_RE = re.compile(r"^[a-z0-9_-]{1,64}\.(png|svg|woff2)$")
 STATIC_TYPES = {"png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2"}
-APP_VERSION = "2.9.4"
+APP_VERSION = "2.9.5"
 
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
