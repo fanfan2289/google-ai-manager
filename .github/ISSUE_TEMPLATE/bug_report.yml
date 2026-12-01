@@ -1,0 +1,68 @@
+name: 问题反馈 / Bug report
+description: 应用出错、额度显示不对、安装失败等
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **提交前请先打码**：不要粘贴邮箱、账号名、令牌、Cookie、余额截图里的个人信息。
+        Please remove e-mails, account names, tokens and cookies before posting.
+        安全漏洞请走 [SECURITY.md](https://github.com/fanfan2289/google-ai-manager/blob/main/SECURITY.md) 私下报告，不要开公开 Issue。
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: 「设置 → 关于」里显示的版本号
+      placeholder: v2.9.6
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块 / Area
+      options:
+        - 安装 / 启动
+        - 账号与登录
+        - 总览 / 额度显示
+        - Colab 抢卡与锁卡
+        - Colab 会话管理 / 运行命令
+        - 防扣费 / 强杀
+        - Flow 积分 / Cloud 赠金（实验）
+        - Antigravity
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 实际看到的现象，以及你期望的结果
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1. 打开 ...
+        2. 点击 ...
+        3. 看到 ...
+  - type: textarea
+    id: check
+    attributes:
+      label: 环境检查结果 / Environment check
+      description: 在项目根目录运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -CheckOnly`，粘贴最后的「检查结果」表
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志（已打码）/ Logs (desensitised)
+      description: 例如 logs/ 目录下的相关输出。务必删除邮箱、账号名和令牌
+      render: text
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认 / Confirm
+      options:
+        - label: 我已删除邮箱、账号名、令牌等个人信息 / I removed personal data
+          required: true

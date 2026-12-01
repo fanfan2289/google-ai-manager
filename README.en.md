@@ -1,5 +1,13 @@
 # Google AI Manager
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%2B%20WSL2-0078D6)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+
+**One panel for your five monthly Google AI Pro allowances — and Colab GPU grabbing without ghost billing.**
+
+<!-- Screenshot slot: a desensitised overview screenshot, e.g. docs/images/overview.png -->
+
 > **Disclaimer**: Unofficial open-source community tool. Not affiliated with, endorsed by, or sponsored by Google LLC.
 >
 > [中文说明](./README.md)
@@ -31,6 +39,19 @@ Current version: **v2.9.6**
 
 ## Quick start (Windows + WSL2)
 
+**One-click installer (recommended).** Clone or download the repo, open PowerShell in its root and run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+
+It checks and prepares Windows / WebView2, Python 3.11+ and the desktop dependencies, WSL2 + Ubuntu, the
+WSL backend (uv, google-colab-cli, colab-ext) and a desktop shortcut. It is safe to re-run; `-CheckOnly`
+only reports. Using an AI coding agent? Paste the prompt in [docs/INSTALL_WITH_AI.md](./docs/INSTALL_WITH_AI.md)
+(the Google sign-in always stays with you).
+
+**Manual install:**
+
 1. Desktop shell (Python 3.11+):
    ```powershell
    py -3.12 -m venv .venv-desktop
@@ -49,7 +70,8 @@ Current version: **v2.9.6**
 - Flow and Cloud credits are read inside a dedicated per-account browser page; only numbers and states
   leave it. Unofficial and off by default.
 - App settings, notes and history live in `~/.google-ai-manager/` (`0700` / `0600`), never in the repo.
-- The local API listens on `127.0.0.1` only and refuses cross-origin requests.
+- The local API listens on `127.0.0.1` only, accepts loopback `Host` headers only (DNS-rebinding guard)
+  and refuses cross-origin requests. Report vulnerabilities privately as described in [SECURITY.md](./SECURITY.md).
 
 ## Development
 
@@ -59,5 +81,6 @@ wsl.exe -d Ubuntu -e bash -lc '$HOME/.local/share/uv/tools/google-colab-cli/bin/
 wsl.exe -d Ubuntu -e python3 -u scripts/colab_gpu_monitor.py --port 8766 --no-probe   # safe read-only backend
 ```
 
-See [AGENTS.md](./AGENTS.md) for architecture and safety invariants and [DESIGN.md](./DESIGN.md) for the UI spec. Licensed under MIT.
+See [AGENTS.md](./AGENTS.md) for architecture and safety invariants, [DESIGN.md](./DESIGN.md) for the UI spec and
+[CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. Licensed under MIT.
 The bundled UI fonts [Geist / Geist Mono](https://github.com/vercel/geist-font) (Vercel) are under the SIL Open Font License 1.1, see [scripts/static/geist-OFL.txt](./scripts/static/geist-OFL.txt).

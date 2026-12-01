@@ -1,5 +1,13 @@
 # Google AI Manager
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%2B%20WSL2-0078D6)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+
+**一个面板管好 Google AI Pro 的五项每月额度，抢 Colab GPU 也不怕"幽灵扣费"。**
+
+<!-- 截图位：放一张打码后的总览页截图，例如 docs/images/overview.png（不要露出邮箱、账号名或余额细节） -->
+
 > **声明**：非官方开源社区工具，与 Google LLC 无关联，也未获其认可或赞助。
 >
 > [English README](./README.en.md)
@@ -47,6 +55,25 @@
 ---
 
 ## 快速开始（Windows + WSL2）
+
+### 方式一：一键安装脚本（推荐）
+
+下载或 `git clone` 本仓库，在项目根目录打开 PowerShell：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+
+脚本会依次检查并准备：Windows / WebView2 → Python 3.11+ 与桌面端依赖 → WSL2 + Ubuntu → WSL 后端
+（uv、google-colab-cli、colab-ext）→ 桌面快捷方式。可重复运行，已完成的步骤自动跳过；
+加 `-CheckOnly` 只检查不修改。装好后双击桌面上的 **Google AI Manager**，在「账号管理 → 添加账号」登录 Google。
+
+### 方式二：让 AI 帮你装
+
+用 Claude Code / Codex / Antigravity 等能操作终端的 AI 助手？把
+[docs/INSTALL_WITH_AI.md](./docs/INSTALL_WITH_AI.md) 里的提示词整段复制给它即可（登录 Google 仍由你本人完成）。
+
+### 方式三：手动安装
 
 1. **桌面端**（Windows，Python 3.11+）：
    ```powershell
@@ -103,7 +130,8 @@ google-ai-manager/
 - **网页读取**：Flow 积分与 Cloud 赠金在每个账号专用的 Edge 配置里、在网页内部完成查询，只把数字和状态传回应用；登录状态、Cookie、邮箱、结算账号编号都不离开浏览器页面。这是非官方方式，网页改版可能失效，默认关闭。
 - **本地数据**：设置、账号备注、额度历史保存在 `~/.google-ai-manager/`（目录 0700 / 文件 0600）。
 - **不进仓库**：`logs/`、`outputs/`、`downloads/`、`*.db`、`active_hold.json`、`gpu_monitor_config.json`、`.venv-desktop/` 均已加入 `.gitignore`。
-- 本地接口只监听 `127.0.0.1`，并拒绝跨站请求。
+- 本地接口只监听 `127.0.0.1`，只接受 Host 为本机地址的请求（防 DNS 重绑定），并拒绝跨站请求。
+- 发现安全问题请按 [SECURITY.md](./SECURITY.md) 私下报告，不要直接开公开 Issue。
 
 ---
 
@@ -120,7 +148,7 @@ wsl.exe -d Ubuntu -e bash -lc '$HOME/.local/share/uv/tools/google-colab-cli/bin/
 wsl.exe -d Ubuntu -e python3 -u scripts/colab_gpu_monitor.py --port 8766 --no-probe
 ```
 
-架构说明与开发约定见 [AGENTS.md](./AGENTS.md)。
+架构说明与开发约定见 [AGENTS.md](./AGENTS.md)，参与贡献请先读 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
 ---
 
