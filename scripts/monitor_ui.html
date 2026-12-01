@@ -1476,9 +1476,9 @@
     <div class="content-scroll">
       <div id="colabHead" class="colab-head">
         <div id="colabTabs" class="subtabs show">
-          <button data-sub="dashboard" onclick="switchView('dashboard')">抢卡与锁卡</button>
           <button data-sub="sessions" onclick="switchView('sessions')">会话<span id="navSessBadge" class="nav-badge" style="display:none;"></span></button>
           <button data-sub="runner" onclick="switchView('runner')">运行命令</button>
+          <button data-sub="dashboard" onclick="switchView('dashboard')">抢卡与锁卡</button>
           <button data-sub="stats" onclick="switchView('stats')">探测统计</button>
         </div>
         <button class="btn btn-danger btn-sm" onclick="emergencyStopAll()" title="一键强杀全部 GPU：关闭占卡账号与当前账号下的全部 Colab 实例（含孤儿实例）">一键强杀</button>
@@ -2195,15 +2195,13 @@ document.querySelectorAll(".nav-item").forEach(el => {
   });
 });
 
-const COLAB_VIEWS = ["dashboard", "sessions", "runner", "stats"];
-let lastColabView = localStorage.getItem("gamColabView") || "dashboard";
+const COLAB_VIEWS = ["sessions", "runner", "dashboard", "stats"];
 
 function switchView(view) {
   if (view === "analytics" || view === "history") { setStatsTab(view); view = "stats"; }
   if (view === "selfcheck") { try { localStorage.setItem("gamSetTab", "check"); } catch (_) {} view = "settings"; }
-  if (view === "colab") view = COLAB_VIEWS.includes(lastColabView) ? lastColabView : "dashboard";
+  if (view === "colab") view = "sessions";   // Colab opens on 会话: per-account CCU and running instances first
   const isColab = COLAB_VIEWS.includes(view);
-  if (isColab) { lastColabView = view; localStorage.setItem("gamColabView", view); }
   currentView = view;
   document.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("active", n.dataset.view === view || (isColab && n.dataset.view === "colab")));
   document.getElementById("colabHead").classList.toggle("show", isColab);
