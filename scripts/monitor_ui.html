@@ -2412,9 +2412,9 @@ function renderState(st) {
               <input type="checkbox" ${g.enabled ? "checked" : ""} onchange="toggleGpuEnabled('${g.id}', this.checked)" />
               <span class="switch-track"></span><span>监控</span>
             </label>
-            <label class="switch amber${lockOff ? " off" : ""}" title="${lockOff ? "总开关为「只记录不锁卡」，命中后不会锁这张卡；切回「自动锁卡」后按这里的设置生效" : "命中后自动锁住这张卡"}">
-              <input type="checkbox" ${g.hold_enabled ? "checked" : ""} ${lockOff ? "disabled" : ""} onchange="toggleGpuHold('${g.id}', this.checked)" />
-              <span class="switch-track"></span><span>命中即锁</span>
+            <label class="switch amber${lockOff ? " off" : ""}" title="${lockOff ? `总开关为「只记录不锁卡」，这张卡不会锁。切回「自动锁卡」后${g.hold_enabled ? "会" : "不会"}锁这张卡` : "命中后自动锁住这张卡"}">
+              <input type="checkbox" ${g.hold_enabled && !lockOff ? "checked" : ""} ${lockOff ? "disabled" : ""} onchange="toggleGpuHold('${g.id}', this.checked)" />
+              <span class="switch-track"></span><span>${lockOff ? "不锁卡" : "命中即锁"}</span>
             </label>
           </div>
           <div class="gpu-btns">
