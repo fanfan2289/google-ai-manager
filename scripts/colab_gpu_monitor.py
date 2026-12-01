@@ -205,8 +205,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "browser_sound": True,
     "browser_notify": True,
     "account": None,
-    # 命中即锁定（自动占卡 + 超时自动关机；云盘默认不自动挂载，可在占卡卡片上手动挂载）
-    "hold_on_hit": True,
+    # 命中即锁定（自动占卡 + 超时自动关机；云盘默认不自动挂载，可在占卡卡片上手动挂载）。
+    # 默认关闭（只记录不锁卡，不花 CCU）：需在抢卡页「命中后」主动选「自动锁卡」。已有配置保留用户的选择。
+    "hold_on_hit": False,
     "hold_gpus": ["G4", "A100"],
     "hold_minutes": 15,
     "auto_mount_drive": False,
@@ -2173,7 +2174,7 @@ class MonitorEngine:
                 # Decide whether to LOCK (hold + auto-mount + countdown) or auto-release <1s!
                 if allocated_endpoint:
                     with self._state_lock:
-                        cfg_hold_on_hit = bool(self.config.get("hold_on_hit", True))
+                        cfg_hold_on_hit = bool(self.config.get("hold_on_hit", False))
                         cfg_hold_gpus = set(self.config.get("hold_gpus") or ["G4", "A100"])
                         cfg_hold_mins = int(hold_minutes_override or self.config.get("hold_minutes", 15))
                         cfg_auto_mount = bool(self.config.get("auto_mount_drive", False))

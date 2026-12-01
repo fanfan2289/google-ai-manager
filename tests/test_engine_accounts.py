@@ -67,6 +67,11 @@ class EngineAccountTests(unittest.TestCase):
             p.stop()
         self.tmp.cleanup()
 
+    def test_fresh_config_does_not_lock_on_hit(self) -> None:
+        # No config file yet: a hit must only be recorded, never held (no CCU spent by default).
+        self.assertFalse(self.engine.config["hold_on_hit"])
+        self.assertFalse(mon.DEFAULT_CONFIG["hold_on_hit"])
+
     def _terminate(self, *, acct_name, st, target_session, kill_orphans):
         if acct_name == "spare":
             raise RuntimeError("not authenticated")
