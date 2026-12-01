@@ -13,6 +13,7 @@ This repository (`google-ai-manager`) is collaboratively developed by multiple A
 - **Backend Daemon & Anti-Ghost-Billing Core (`scripts/colab_gpu_monitor.py`, `scripts/colab_meter.py`)**
   - Runs inside WSL2 Ubuntu using `google-colab-cli`'s `uv` tool venv (`~/.local/share/uv/tools/google-colab-cli/bin/python`).
   - Serves `scripts/monitor_ui.html`, REST APIs (`/api/health`, `/api/state`, `/api/probe-now`, `/api/grab-now`, `/api/hold/*` incl. `run-command` / `mount-drive`, `/api/job/{log,stop}`, `/api/stop-all`, `/api/shutdown`), and SSE (`/api/events`) on `127.0.0.1:8765`.
+  - **Local API guard** (`providers/localguard.py`, pure, offline-tested in `tests/test_localguard.py`): every GET / POST first checks `host_allowed()` — the `Host` header must be `127.0.0.1` / `localhost` / `[::1]` (or an explicit `--host`) on the server's own port, otherwise 403 (blocks DNS rebinding, where `Origin` and `Host` both carry the attacker's domain). POSTs then also go through `cross_origin()`. New endpoints must not bypass either check.
   - **UI rule**: every change to `scripts/monitor_ui.html` follows [DESIGN.md](./DESIGN.md) (type scale, 4px grid, one accent colour, one box level, line-SVG icons, motion) and must pass `scripts/design_lint.py` plus a rendered check on the read-only 8766 backend.
   - Persists probe history in `logs/gpu_monitor.db`, user config in `logs/gpu_monitor_config.json`, and active lock state in `logs/active_hold.json`.
 - **Quota Providers (`providers/`)**
@@ -26,7 +27,7 @@ This repository (`google-ai-manager`) is collaboratively developed by multiple A
   - "Current account" is the monitor's own `config["account"]` (`None` = follow the CLI's active account). Never call `colab account use` from the app: the CLI's global active account is shared with other tools / older backends.
   - Switching is refused while a hold or cloud job is active and waits for `_probe_lock` (probe cycles bind `(account, State)` once). Removal is refused for the current account, a holding account, or one with live VMs; unverifiable accounts need an explicit second confirmation.
   - Labels / notes / tags / colour: `~/.google-ai-manager/accounts.json` (`0600`).
-  - REST: `GET /api/accounts`, `GET /api/accounts/overview[?refresh=1]`, `POST /api/accounts/{add-start,login-start,login-finish,drive-start,drive-finish,use,remove,meta}`. All POSTs reject cross-origin browser requests (`Origin` ≠ `Host`).
+  - REST: `GET /api/accounts`, `GET /api/accounts/overview[?refresh=1]`, `POST /api/accounts/{add-start,login-start,login-finish,drive-start,drive-finish,use,remove,meta}`. All POSTs reject cross-origin browser requests (`Origin` ≠ `Host`) after the loopback `Host` check.
   - `release_hold()` kills on `hold["account"]`, never on whatever account is configured now.
 - **Multi-account safety & failover (M3)**
   - While a GPU is held, `refresh_account_snapshot()` (watchdog 25 s sync, release, post-lock) follows `hold["account"]`; the "VM disappeared externally" check therefore never compares against another account.
@@ -83,6 +84,9 @@ Next:
 ## 4. Quick Verification Commands
 
 ```powershell
+# Environment check / one-click install (scripts/install.ps1; -CheckOnly never changes anything)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -CheckOnly
+
 # Desktop Python syntax check
 .\.venv-desktop\Scripts\python.exe -m py_compile desktop_app\colab_gpu_tools.py
 
@@ -99,7 +103,7 @@ wsl.exe -d Ubuntu -e bash -lc 'bash -n scripts/wsl_run_remote.sh && $HOME/.local
 wsl.exe -d Ubuntu -e bash -lc '$HOME/.local/share/uv/tools/google-colab-cli/bin/python -m unittest discover -s tests'
 
 # Secret scan before pushing (must print nothing)
-git grep -nIE 'AIza[0-9A-Za-z_-]{30,}|ya29\.|1//0[0-9A-Za-z_-]{20,}|GOCSPX-|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY|@gmail\.com' -- ':!AGENTS.md'
+git grep -nIE 'AIza[0-9A-Za-z_-]{30,}|ya29\.|1//0[0-9A-Za-z_-]{20,}|GOCSPX-|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY|@gmail\.com' -- ':!AGENTS.md' ':!CONTRIBUTING.md'
 
 # Safe live test: read-only backend on a spare port (never probes or allocates GPUs,
 # does not disturb the production backend on 8765). Stop it with POST /api/shutdown.
