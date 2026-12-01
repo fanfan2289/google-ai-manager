@@ -134,6 +134,7 @@ from providers import selfcheck  # noqa: E402
 from providers import remote_runner  # noqa: E402
 from providers import colab_sessions  # noqa: E402
 from providers import hold_keepalive  # noqa: E402
+from providers import localguard  # noqa: E402
 from providers.antigravity import AntigravityProvider  # noqa: E402
 from providers.flow_credits import FlowCreditsProvider, FlowReportError, usage_stats, validate_report  # noqa: E402
 from providers.gcp_credits import GcpCreditsProvider, expiring as gcp_expiring, validate_gcp_report  # noqa: E402
@@ -2536,9 +2537,18 @@ class MonitorEngine:
             pass
 
 
-def make_handler(engine: MonitorEngine):
+def make_handler(engine: MonitorEngine, listen_host: str | None = None):
     class DashboardHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def _foreign_host(self) -> bool:
+            """Refuse any Host but loopback on our port (blocks DNS rebinding); answers 403 itself."""
+            port = int(self.server.server_address[1])
+            if localguard.host_allowed(self.headers.get("Host"), port, listen_host):
+                return False
+            self.close_connection = True  # any request body stays unread
+            self._send_json({"error": "host not allowed"}, status=403)
+            return True
 
         def log_message(self, format: str, *args: Any) -> None:
             # Suppress noisy per-request access logs in terminal
@@ -2563,6 +2573,8 @@ def make_handler(engine: MonitorEngine):
             return json.loads(raw.decode("utf-8"))
 
         def do_GET(self) -> None:
+            if self._foreign_host():
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
@@ -2730,14 +2742,11 @@ def make_handler(engine: MonitorEngine):
 
         def _cross_origin(self) -> bool:
             """Browsers attach Origin to cross-site POSTs; only accept our own page (or none)."""
-            origin = self.headers.get("Origin")
-            if not origin:  # desktop shell / CLI clients (urllib) send no Origin
-                return False
-            host = (self.headers.get("Host") or "").strip().lower()
-            netloc = urllib.parse.urlparse(origin).netloc.lower()
-            return not host or netloc != host
+            return localguard.cross_origin(self.headers.get("Origin"), self.headers.get("Host"))
 
         def do_POST(self) -> None:
+            if self._foreign_host():
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             if self._cross_origin():
@@ -3046,7 +3055,7 @@ def main() -> int:
     bind_deadline = time.time() + 60.0
     while True:
         try:
-            server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
+            server = ThreadingHTTPServer((args.host, args.port), make_handler(engine, args.host))
             break
         except OSError as exc:
             if exc.errno != errno.EADDRINUSE or time.time() > bind_deadline:
