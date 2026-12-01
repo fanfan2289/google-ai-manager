@@ -617,6 +617,9 @@
   .switch input:checked + .switch-track { background: var(--emerald); }
   .switch input:checked + .switch-track::after { transform: translateX(15px); }
   .switch.amber input:checked + .switch-track { background: var(--amber); }
+  /* Disabled by the master switch: keep the card's choice visible but inert */
+  .switch.off { opacity: .45; cursor: not-allowed; }
+  .switch.off input { pointer-events: none; }
 
   /* Cards Grid */
   .card {
@@ -1541,10 +1544,10 @@
         <!-- Quick Hold Policy Bar -->
         <div class="policy-bar">
           <div class="policy-group">
-            <span class="policy-label">命中策略：</span>
+            <span class="policy-label" title="总开关：选「只记录不锁卡」时，各显卡的「命中即锁」都不生效">命中后：</span>
             <div class="seg-group">
-              <button id="modeHoldBtn" class="seg-btn active-amber" onclick="setHoldMode(true)">命中即占卡</button>
-              <button id="modeProbeBtn" class="seg-btn" onclick="setHoldMode(false)">仅监控秒释 (0 CCU)</button>
+              <button id="modeHoldBtn" class="seg-btn active-amber" onclick="setHoldMode(true)" title="命中后锁住卡片上开了「命中即锁」的显卡">自动锁卡</button>
+              <button id="modeProbeBtn" class="seg-btn" onclick="setHoldMode(false)" title="命中后立即释放，不消耗 CCU；所有显卡都不会锁">只记录不锁卡</button>
             </div>
           </div>
           <div class="policy-group">
@@ -1748,7 +1751,7 @@
           </div>
           <div id="jobLogBox" class="log-box">暂无运行中的云端任务日志。
 提示：
-1. 开启「命中即占卡」后，一旦抢到 GPU，系统会自动占住（默认 15 分钟）。
+1. 抢卡页「命中后」选「自动锁卡」、显卡开了「命中即锁」时，一旦抢到 GPU，系统会自动占住（默认 15 分钟）。
 2. 收到通知后，在这里填写命令并点「接管锁定 GPU 运行」，即可直接复用该机器；需要云盘时勾选「运行前挂载 Google Drive」。
 3. 如果超过设定时间你未操作，后台看门狗会自动强杀实例，绝不白扣 CCU。</div>
         </div>
@@ -2345,6 +2348,7 @@ function renderState(st) {
 
   // GPU Cards
   const grid = document.getElementById("gpuGrid");
+  const lockOff = !cfg.hold_on_hit;   // master switch "只记录不锁卡": per-card lock choices are kept but inert
   grid.innerHTML = (st.gpus || []).map(g => {
     const isLocked = hold && hold.gpu === g.id;
     const latest = g.latest || {};
@@ -2396,8 +2400,8 @@ function renderState(st) {
               <input type="checkbox" ${g.enabled ? "checked" : ""} onchange="toggleGpuEnabled('${g.id}', this.checked)" />
               <span class="switch-track"></span><span>监控</span>
             </label>
-            <label class="switch amber">
-              <input type="checkbox" ${g.hold_enabled ? "checked" : ""} onchange="toggleGpuHold('${g.id}', this.checked)" />
+            <label class="switch amber${lockOff ? " off" : ""}" title="${lockOff ? "总开关为「只记录不锁卡」，命中后不会锁这张卡；切回「自动锁卡」后按这里的设置生效" : "命中后自动锁住这张卡"}">
+              <input type="checkbox" ${g.hold_enabled ? "checked" : ""} ${lockOff ? "disabled" : ""} onchange="toggleGpuHold('${g.id}', this.checked)" />
               <span class="switch-track"></span><span>命中即锁</span>
             </label>
           </div>
