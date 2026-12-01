@@ -6,7 +6,7 @@
 
 **Google AI Manager** 是一款给 **Google AI Pro** 用户用的 Windows 桌面应用（Edge WebView2 + 系统托盘，后端运行在 WSL2）。它把一个或多个 Google 账号每月发放的额度集中到一个面板里，同时提供 Colab GPU 抢卡、锁卡和防扣费保护。
 
-当前版本：**v2.9.5**
+当前版本：**v2.9.6**
 
 ---
 
@@ -128,6 +128,7 @@ wsl.exe -d Ubuntu -e python3 -u scripts/colab_gpu_monitor.py --port 8766 --no-pr
 
 | 版本 | 主要内容 |
 |---|---|
+| v2.9.6 | 手动使用（CLAIMED_MANUAL）期间每 5 分钟向内核发一次空语句心跳，防止 nohup 后台服务所在的空闲内核被 Colab 提前回收；不延长 120 分钟兜底时间，未认领 / 运行命令中的卡不发；可在 `manual_keepalive_on` / `manual_keepalive_sec` 关闭或调整 |
 | v2.9.5 | 顶部导航始终显示文字；环境自检并入设置；左上角改为通用连接状态；Colab 抢卡页控件合并为一行；Antigravity 的 IDE 改称"桌面版" |
 | v2.9.4 | 添加账号改为"一个邮箱 = 一个账号"：重复邮箱不再建第二个账号；账号卡片按服务（Colab / 云盘 / Antigravity / 网页读取）分行显示授权状态并可单独补授权 |
 | v2.9.3 | 总览汇总所有账号、Antigravity 置顶并显示 5 小时额度；新增 Antigravity 页（IDE / CLI 切换）；账号页精简，全局不再带 Colab 痕迹 |

@@ -51,7 +51,7 @@ UI_HTML_PATH = SCRIPT_DIR / "monitor_ui.html"
 STATIC_DIR = SCRIPT_DIR / "static"
 STATIC_RE = re.compile(r"^[a-z0-9_-]{1,64}\.(png|svg|woff2)$")
 STATIC_TYPES = {"png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2"}
-APP_VERSION = "2.9.5"
+APP_VERSION = "2.9.6"
 
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
@@ -133,6 +133,7 @@ from providers import paths as app_paths  # noqa: E402
 from providers import selfcheck  # noqa: E402
 from providers import remote_runner  # noqa: E402
 from providers import colab_sessions  # noqa: E402
+from providers import hold_keepalive  # noqa: E402
 from providers.antigravity import AntigravityProvider  # noqa: E402
 from providers.flow_credits import FlowCreditsProvider, FlowReportError, usage_stats, validate_report  # noqa: E402
 from providers.gcp_credits import GcpCreditsProvider, expiring as gcp_expiring, validate_gcp_report  # noqa: E402
@@ -211,6 +212,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "auto_mount_drive": False,
     "hold_session_name": "gpuwork",
     "manual_claim_max_minutes": 120,
+    # 手动使用（CLAIMED_MANUAL）期间每隔 N 秒向内核发一次空语句心跳，防止 Colab 把 nohup 后台服务
+    # 所在的空闲内核外部回收；不延长 120 分钟兜底时间，HOLDING / CLAIMED_JOB 不发。
+    "manual_keepalive_on": True,
+    "manual_keepalive_sec": hold_keepalive.DEFAULT_INTERVAL_S,
     # 多账号自动切换（M3）：主号 CCU 低于阈值 / 429 限流 / 412 实例上限 / 授权失效时换用备用号
     "failover_on": False,
     "failover_accounts": [],
@@ -667,6 +672,56 @@ class MonitorEngine:
         self.last_job_status: str | None = None
         self.active_hold: dict[str, Any] | None = self._load_hold_state()
         self._server_shutdown_cb: Any = None
+        # Kernel keep-alive for CLAIMED_MANUAL holds; runs on its own thread, never in the watchdog.
+        self._keepalive_thread: threading.Thread | None = None
+        self.keepalive = hold_keepalive.ManualKeepalive(
+            get_hold=self._hold_copy,
+            get_settings=self._keepalive_settings,
+            list_live=self._keepalive_live_assignments,
+            spawn=self._keepalive_spawn,
+            record=self._keepalive_record,
+            log=lambda msg: print(f"[{_now_iso()}] [gpu_monitor] {msg}", flush=True),
+        )
+
+    # ------------------------------------------------------------------ manual-claim kernel keep-alive
+    def _hold_copy(self) -> dict[str, Any] | None:
+        with self._state_lock:
+            return dict(self.active_hold) if self.active_hold else None
+
+    def _keepalive_settings(self) -> tuple[bool, int]:
+        with self._state_lock:
+            return (bool(self.config.get("manual_keepalive_on", True)),
+                    int(self.config.get("manual_keepalive_sec", hold_keepalive.DEFAULT_INTERVAL_S)))
+
+    def _keepalive_live_assignments(self, account: str) -> list[dict[str, Any]]:
+        # Same per-account listing the watchdog's external-stop check uses (names + endpoints only).
+        return list(self.refresh_account_snapshot(account).get("assignments") or [])
+
+    def _keepalive_spawn(self, account: str, session: str) -> subprocess.Popen[str]:
+        # The worker feeds KEEPALIVE_CODE through communicate(input=...).
+        return subprocess.Popen(
+            hold_keepalive.exec_argv(self._colab_bin(), account, session),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, env=self._colab_env(),
+        )
+
+    def _keepalive_record(self, endpoint: str, ts: float, ok: bool, detail: str) -> None:
+        """Observability only: never touches expires_at_ts / state."""
+        with self._state_lock:
+            hold = self.active_hold
+            if not hold or hold.get("endpoint") != endpoint or hold.get("state") != "CLAIMED_MANUAL":
+                return
+            hold["last_keepalive_ts"] = ts
+            hold["last_keepalive_iso"] = _now_iso(ts)
+            hold["last_keepalive_ok"] = bool(ok)
+            hold["last_keepalive_detail"] = detail[:200]
+            self._save_hold_state_locked()
+        self.broadcast_state()
+
+    def _fence_keepalive(self, endpoint: str | None) -> None:
+        """Block beats for the hold being released / killed (call without _state_lock held)."""
+        if endpoint:
+            self.keepalive.fence(endpoint)
 
     def _load_hold_state(self) -> dict[str, Any] | None:
         if not HOLD_STATE_PATH.is_file():
@@ -718,6 +773,8 @@ class MonitorEngine:
         cfg["hold_minutes"] = max(5, min(180, int(cfg.get("hold_minutes", 15))))
         cfg["manual_claim_max_minutes"] = max(15, min(360, int(cfg.get("manual_claim_max_minutes", 120))))
         cfg["hold_session_name"] = str(cfg.get("hold_session_name") or "gpuwork").strip() or "gpuwork"
+        cfg["manual_keepalive_on"] = bool(cfg.get("manual_keepalive_on", True))
+        cfg["manual_keepalive_sec"] = hold_keepalive.clamp_interval(cfg.get("manual_keepalive_sec"))
         cfg["failover_on"] = bool(cfg.get("failover_on", False))
         cfg["failover_accounts"] = _clean_account_list(cfg.get("failover_accounts"))
         cfg["min_ccu_threshold"] = _clamp_float(cfg.get("min_ccu_threshold", 5.0), 0.0, 10000.0, 5.0)
@@ -758,6 +815,8 @@ class MonitorEngine:
                 val = str(patch["hold_session_name"] or "").strip()
                 if val and remote_runner.SESSION_RE.match(val):
                     self.config["hold_session_name"] = val
+            if "manual_keepalive_sec" in patch:
+                self.config["manual_keepalive_sec"] = hold_keepalive.clamp_interval(patch["manual_keepalive_sec"])
             if "flow_low_threshold" in patch:
                 self.config["flow_low_threshold"] = int(_clamp_float(patch["flow_low_threshold"], 0, 100000, 100))
             if "min_ccu_threshold" in patch:
@@ -776,6 +835,7 @@ class MonitorEngine:
                 "browser_notify",
                 "hold_on_hit",
                 "auto_mount_drive",
+                "manual_keepalive_on",
                 "failover_on",
                 "flow_credits_on",
                 "gcp_credits_on",
@@ -1373,7 +1433,8 @@ class MonitorEngine:
         the last probe used. `all_accounts=True` covers every registered profile; `accounts`
         names an explicit list (Accounts Hub per-account stop).
         """
-        # Stop any running remote command subprocess first so it doesn't race
+        # Stop keep-alive beats and any running remote command subprocess first so they don't race
+        self._fence_keepalive((self._hold_copy() or {}).get("endpoint"))
         self._terminate_job_proc_only()
         with self._probe_lock:
             hold_acct = self._hold_account()
@@ -1694,6 +1755,8 @@ class MonitorEngine:
             if not hold:
                 return {"ok": True, "released": False, "detail": "当前无锁定实例"}
 
+            # No more kernel keep-alive beats for this VM (kills an in-flight one) before we kill it.
+            self._fence_keepalive(hold.get("endpoint"))
             self._terminate_job_proc_only()
             acct_name, st = self._get_account_state(hold.get("account"))
             with self._probe_lock:
@@ -2348,10 +2411,19 @@ class MonitorEngine:
         self._thread.start()
         self._watchdog_thread = threading.Thread(target=self._hold_watchdog_loop, name="hold-watchdog", daemon=True)
         self._watchdog_thread.start()
+        # Separate thread: a slow / failing `colab exec` beat can never delay the 1 s watchdog.
+        # A read-only (--no-probe) backend never talks to a kernel, so it never keeps a VM alive.
+        if not self.probe_disabled:
+            self._keepalive_thread = threading.Thread(
+                target=self.keepalive.run, args=(self._stop_event,), name="manual-keepalive", daemon=True)
+            self._keepalive_thread.start()
 
     def stop(self) -> None:
         self._stop_event.set()
         self._wake_event.set()
+        self.keepalive.fence(None)  # no beat after shutdown starts; kills an in-flight one
+        if self._keepalive_thread and self._keepalive_thread.is_alive():
+            self._keepalive_thread.join(timeout=3.0)
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=5.0)
         if self._watchdog_thread and self._watchdog_thread.is_alive():

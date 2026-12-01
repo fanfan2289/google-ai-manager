@@ -1516,6 +1516,7 @@
                 <span id="holdGpuTitle">A100</span>
               </div>
               <div id="holdEndpointSub" class="hold-sub">会话: - · 显卡检测中...</div>
+              <div id="holdKeepalive" class="hold-sub" style="display:none;"></div>
             </div>
             <div class="hold-countdown-box">
               <div id="holdCountdownLabel" class="hold-countdown-label">超时自动关机倒计时</div>
@@ -2318,6 +2319,17 @@ function renderState(st) {
     }
     document.getElementById("holdGpuTitle").textContent = `${hold.gpu}${hold.gpu_model ? " · " + hold.gpu_model : ""}`;
     document.getElementById("holdEndpointSub").textContent = `账号: ${hold.account || "-"} · 会话: ${hold.session_name} · 节点: ${hold.endpoint} · 锁定于 ${(hold.locked_at_iso || "").slice(11, 19)}`;
+    // Kernel keep-alive (CLAIMED_MANUAL only): stops Colab reclaiming an idle kernel; never extends the countdown.
+    const kaEl = document.getElementById("holdKeepalive");
+    kaEl.style.display = hold.state === "CLAIMED_MANUAL" ? "" : "none";
+    if (hold.state === "CLAIMED_MANUAL") {
+      const every = Math.round((cfg.manual_keepalive_sec || 300) / 60);
+      let kaText = cfg.manual_keepalive_on === false ? "内核保活：已关闭" : `内核保活：每 ${every} 分钟`;
+      if (cfg.manual_keepalive_on !== false && hold.last_keepalive_ts) {
+        kaText += ` · 上次 ${fmtRelTime(hold.last_keepalive_ts)} ${hold.last_keepalive_ok ? "✓" : "✕ " + (hold.last_keepalive_detail || "")}`;
+      }
+      kaEl.textContent = kaText;
+    }
 
     const dBadge = document.getElementById("holdDriveBadge");
     if (hold.drive_status === "MOUNTED") {
