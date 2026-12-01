@@ -316,6 +316,10 @@
   .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: rgba(148,163,184,.07);
               color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; }
   .icon-btn:hover { background: rgba(148,163,184,.15); }
+  .icon-btn.busy { pointer-events: none; opacity: .6; }
+  .icon-btn.busy .ic { animation: gamSpin 800ms linear infinite; }
+  @keyframes gamSpin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .icon-btn.busy .ic { animation: none; } }
   .icon-btn.danger { background: var(--crimson-soft); border-color: var(--crimson-border); }
   .icon-btn.danger:hover { background: rgba(239,68,68,.25); }
   .quota-chip { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px;
@@ -1454,7 +1458,7 @@
       <!-- Shown only while something bills: a locked GPU or running Colab instances -->
       <button id="liveStatus" class="live-pill" style="display:none;"></button>
       <button id="btnTheme" class="icon-btn" onclick="toggleTheme()" title="切换浅色 / 深色"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/></svg></button>
-      <button class="icon-btn" onclick="refreshAllQuotas()" title="刷新全部额度"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11A7.5 7.5 0 0 0 6 6.8L4.5 8.5M4.5 4.5v4h4M4.5 13A7.5 7.5 0 0 0 18 17.2l1.5-1.7M19.5 19.5v-4h-4"/></svg></button>
+      <button id="btnRefreshAll" class="icon-btn" onclick="refreshAllQuotas()" title="刷新当前页数据"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11A7.5 7.5 0 0 0 6 6.8L4.5 8.5M4.5 4.5v4h4M4.5 13A7.5 7.5 0 0 0 18 17.2l1.5-1.7M19.5 19.5v-4h-4"/></svg></button>
       <button id="btnMinTray" class="icon-btn" style="display:none;" onclick="minimizeToTray()" title="最小化到托盘"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
     </div>
   </header>
@@ -2604,11 +2608,28 @@ async function loadOverview(force = false) {
   }
 }
 
-function refreshAllQuotas() {
-  loadOverview(true);
-  if (currentView === "accounts") loadAccounts(true);
-  if (currentView === "benefits") loadBenefits(true);
-  if (currentView === "sessions") loadSessions(true);
+// Top-bar refresh: re-reads the data of the page you are on (bypassing caches) and always says so.
+let refreshBusy = false;
+async function refreshAllQuotas() {
+  if (refreshBusy) return;
+  refreshBusy = true;
+  const btn = document.getElementById("btnRefreshAll");
+  btn?.classList.add("busy");
+  const v = currentView;
+  const jobs = [loadOverview(true)];
+  if (v === "accounts") jobs.push(loadAccounts(true));
+  if (v === "antigravity") jobs.push(loadAntigravity(true));
+  if (v === "benefits") jobs.push(loadBenefits(true));
+  if (v === "sessions") jobs.push(loadSessions(true));
+  if (v === "stats") jobs.push(statsTab === "history" ? loadHistory() : loadAnalytics());
+  if (v === "settings" && localStorage.getItem("gamSetTab") === "check") jobs.push(loadSelfCheck(true));
+  try {
+    await Promise.allSettled(jobs);
+    if (v !== "accounts") showToast("已刷新", "emerald");   // the accounts loader shows its own toast
+  } finally {
+    refreshBusy = false;
+    btn?.classList.remove("busy");
+  }
 }
 
 function viewAccountNames() {
