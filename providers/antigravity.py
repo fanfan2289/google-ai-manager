@@ -333,12 +333,19 @@ class AntigravityProvider(QuotaProvider):
         if quota.get("is_forbidden"):
             reason = quota.get("forbidden_reason") or "账号被封禁或受限"
             extra["validation_blocked"] = bool(quota.get("validation_blocked"))
+            if extra["validation_blocked"]:
+                # The OAuth grant is fine; Google gates the quota API until the owner finishes a browser step.
+                reason = "授权正常，但 Google 要求这个账号先完成一次验证才能读取额度（VALIDATION_REQUIRED）。重新授权解决不了，请点「去 Google 验证」，在浏览器里按提示完成后再点「重新检查」"
+            extra["forbidden"] = True
+            vurl = agc.extract_validation_url(quota.get("validation_url") or "") if extra["validation_blocked"] else None
+            if vurl:
+                extra["validation_url"] = vurl
             return ProviderSnapshot(
                 provider=self.id,
                 account=account_label,
                 status=ERROR,
                 extra=extra,
-                error=f"Antigravity 拒绝访问：{reason}",
+                error=reason if extra["validation_blocked"] else f"Antigravity 拒绝访问：{reason}",
             )
         metrics = parse_quota(quota)
         if error_override and not metrics:
@@ -359,6 +366,13 @@ class AntigravityProvider(QuotaProvider):
             )
         if error_override:
             extra["refresh_error"] = error_override
+        if quota.get("summary_blocked"):
+            # 5h quota read per model; the weekly summary waits for the owner's Google verification.
+            extra["validation_blocked"] = True
+            extra["summary_blocked"] = True
+            vurl = agc.extract_validation_url(quota.get("validation_url") or "")
+            if vurl:
+                extra["validation_url"] = vurl
         return ProviderSnapshot(
             provider=self.id,
             account=account_label,

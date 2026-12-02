@@ -1036,9 +1036,10 @@
   .ov-caption { font-size: 14px; color: var(--text-dim); }
   .ov-caption b { color: var(--text-muted); font-weight: 600; }
   .ov-section-title { font-size: 14px; font-weight: 600; color: var(--text-muted); margin: 0 4px 12px; }
-  .ov-head { display: flex; align-items: center; gap: 8px; }
+  .ov-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .ov-icon { font-size: 18px; }
-  .ov-name { font-weight: 500; color: var(--text-muted); font-size: 14px; flex: 1; }
+  .ov-name { font-weight: 500; color: var(--text-muted); font-size: 14px; flex: 1 0 auto; white-space: nowrap; }
+  .ov-head .pill { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ov-big { font-family: var(--mono); font-size: 24px; font-weight: 700; color: var(--text-strong); line-height: 1.15; margin-top: 4px; }
   .ov-big span { font-size: 12px; color: var(--text-dim); font-weight: 500; margin-left: 4px; font-family: var(--sans); }
   .ov-big.dim { font-size: 18px; color: var(--text-muted); font-family: var(--sans); font-weight: 600; }
@@ -1236,7 +1237,7 @@
   .kpi-label { color: var(--text-muted); }
   .gpu-grid, .acct-grid, .bn-grid, .prov-grid, .ov-grid { gap: 16px; }
   .gpu-card, .acct-card, .bn-tile, .prov-tile { padding: 20px; gap: 12px; }
-  .ov-card { padding: 24px; gap: 8px; }
+  .ov-card { padding: 24px; gap: 8px; min-width: 0; }
   .ov-card:hover { background: var(--bg-card); box-shadow: 0 0 0 1px var(--border-strong); }
   .policy-bar { padding: 12px 16px; justify-content: flex-start; gap: 12px 24px; }
   .policy-bar .policy-run { margin-left: auto; gap: 8px; }
@@ -1351,8 +1352,8 @@
   .ag-status { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: var(--text-muted); }
   .ag-status b { color: var(--text-strong); font-weight: 600; }
   .ag-actions { display: flex; gap: 8px; }
-  .ag-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 4px; }
-  .ag-btns { display: flex; gap: 8px; }
+  .ag-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: auto; padding-top: 4px; }
+  .ag-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
   /* Paid tier stands out: the one accent colour, filled */
   .pill.tier-pro { background: var(--accent); color: #ffffff; font-weight: 600; }
 
@@ -2576,6 +2577,9 @@ applyTheme(document.documentElement.dataset.theme);
 let overviewLoading = false;
 let agAccounts = null;  // GET /api/antigravity: directly authorized Antigravity accounts
 let agOAuth = null;     // {configured, source, client_id_masked} from /api/antigravity
+let agLive = null;      // optional {agy, ide, classic} -> email when Antigravity Tools CLI happens to be installed
+let agLiveAt = 0;
+const hasAgBridge = () => Boolean(window.pywebview?.api?.antigravity_switch);
 let statsTab = "analytics";
 
 function setStatsTab(tab) {
@@ -2594,6 +2598,7 @@ async function loadOverview(force = false) {
       fetch("/api/accounts").then(r => r.json()),
       fetch(`/api/accounts/overview${force ? "?refresh=1" : ""}`).then(r => r.json()),
       fetch(`/api/antigravity${force ? "?refresh=1" : ""}`).then(r => r.json()).catch(() => ({})),
+      loadAgLive().catch(() => {}),
     ]);
     if (!a.error) acctData = a;
     if (o.error) throw new Error(o.error);
@@ -2744,7 +2749,7 @@ function renderOverview() {
     const cur = agOk.slice().sort((a, b) => (b.e.gem?.pct ?? -1) - (a.e.gem?.pct ?? -1))[0];
     const w = agWin(cur.r).gem || {};
     const h5 = w.h5 || w.wk, wk = w.h5 ? w.wk : null;
-    agCard = ovCard("antigravity", "orbit", "Antigravity", `<span class="pill" title="当前展示账号">${escHtml(agLabel(cur.r))}</span>`,
+    agCard = ovCard("antigravity", "orbit", "Antigravity", `<span class="pill" title="当前展示账号：${escHtml(agLabel(cur.r))}">${escHtml(agLabel(cur.r))}</span>`,
       h5 ? `<div class="ov-big">${fmtPct(h5.pct)}<span>Gemini ${w.h5 ? "5H" : "周"}</span></div>${ovMeter(h5.pct / 100)}` : ovMsg("没有 Gemini 额度"),
       [`${wk ? `周 ${fmtPct(wk.pct)} · ` : ""}${avail} / ${ags.length} 个账号有余量`],
       `直连获取的 5 小时 / 每周额度${h5?.reset ? " · 5 小时窗口 " + fmtCountdown(h5.reset) + " 后重置" : ""}`);
@@ -2832,6 +2837,42 @@ function agLabel(r) {
   return r?.hub_name || email.split("@")[0] || "-";
 }
 
+// One status mapping for every place that shows an Antigravity account (overview, accounts, Antigravity page).
+function agState(r) {
+  if (!r) return { kind: "none" };
+  const ex = r.extra || {};
+  if (r.status === "unauthorized") return { kind: "reauth", cls: "crimson", text: "需重新授权", tip: r.error };
+  if (r.status === "ok" && ex.summary_blocked) return { kind: "partial", cls: "amber", text: "周额度需验证",
+    tip: "5 小时额度按模型读取，正常显示；每周额度要等这个账号完成 Google 验证后才能读取" };
+  if (ex.validation_blocked) return { kind: "verify", cls: "amber", text: "需 Google 验证", tip: r.error };
+  if (ex.forbidden) return { kind: "denied", cls: "crimson", text: "被拒绝访问", tip: r.error };
+  if (r.status === "ok") return { kind: "ok", cls: "emerald", text: "已授权" };
+  if (r.status === "not_configured") return { kind: "nodata", cls: "", text: "待刷新", tip: r.error };
+  return { kind: "error", cls: "crimson", text: "读取失败", tip: r.error };
+}
+const agStatePill = st => `<span class="pill ${st.cls}"${st.tip ? ` title="${escHtml(st.tip)}"` : ""}>${st.text}</span>`;
+const agFind = email => (agAccounts || []).find(x => String(x.extra?.email || x.account || "").toLowerCase() === String(email || "").toLowerCase());
+
+// VALIDATION_REQUIRED: only the account owner can clear it, in a browser; re-login does not help.
+function agVerify(email) {
+  const url = agFind(email)?.extra?.validation_url;
+  if (url) {
+    openExternal(url);
+    showToast("在浏览器里完成 Google 验证后，回来点「重新检查」", "emerald");
+  } else {
+    showToast("Google 没有给出验证链接：用这个账号登录一次 Antigravity 桌面版，按提示完成验证后再点「重新检查」", "amber");
+  }
+}
+
+// Which account Antigravity desktop / CLI is signed in to (desktop app only; cached for a minute).
+async function loadAgLive(force = false) {
+  if (!hasAgBridge()) { agLive = null; return; }
+  if (!force && Date.now() - agLiveAt < 60000) return;
+  const cur = await window.pywebview.api.antigravity_current().catch(() => null);
+  agLive = cur?.ok && cur?.installed ? cur.current : null;
+  agLiveAt = Date.now();
+}
+
 // One matrix cell: value, small caption, thin bar.
 function mxCell(value, caption, pct, cls, tip = "") {
   const w = pct == null || isNaN(pct) ? null : Math.max(0, Math.min(100, pct));
@@ -2853,7 +2894,10 @@ function renderOverviewMatrix() {
 
   const agCell = r => {
     if (!r) return mxDim("—");
-    if (r.status !== "ok") return mxDim(r.status === "not_configured" ? "未缓存" : "读取失败");
+    if (r.status !== "ok") {
+      const st = agState(r);
+      return st.kind === "verify" ? `<span class="mx-warn" title="${escHtml(st.tip || "")}">${st.text}</span>` : mxDim(st.kind === "nodata" ? "未缓存" : st.text);
+    }
     // Each model group: the 5-hour window as the main number + bar, the weekly window underneath.
     const w = agWin(r);
     const one = (k, nm) => {
@@ -2874,7 +2918,7 @@ function renderOverviewMatrix() {
     const ag = agByHub[name];
     const pills = [];
     if (acctData && (acctData.pinned || acctData.cli_active) === name) pills.push(`<span class="pill">Colab 抢卡</span>`);
-    if (ag?.extra?.current_in_tools) pills.push(`<span class="pill">Antigravity 在用</span>`);
+    if (ag && agIsCurrent(ag, "classic")) pills.push(`<span class="pill">Antigravity 在用</span>`);
     const bal = metricOf(s.colab, "ccu_balance"), vms = metricOf(s.colab, "active_vms");
     const colab = bal ? mxCell(fmtCcu(bal.remaining), vms?.used ? `CCU · ${vms.used} VM` : "CCU", bal.remaining / QUOTA_MONTHLY.colab * 100, remCls(bal.remaining / QUOTA_MONTHLY.colab * 100))
       : mxDim(s.colab ? "读取失败" : "—");
@@ -2894,7 +2938,7 @@ function renderOverviewMatrix() {
       <td>${agCell(ag)}</td><td>${colab}</td><td>${flow}</td><td>${gcp}</td><td>${drive}</td></tr>`;
   };
   const agRow = r => `<tr><td><div class="mx-name">${escHtml(agLabel(r))}</div><div class="mx-sub">${escHtml(r.extra?.email || "")}</div>
-      <div class="mx-pills"><span class="pill">仅 Antigravity</span>${r.extra?.current_in_tools ? `<span class="pill">Antigravity 在用</span>` : ""}</div></td>
+      <div class="mx-pills"><span class="pill">仅 Antigravity</span>${agIsCurrent(r, "classic") ? `<span class="pill">Antigravity 在用</span>` : ""}</div></td>
       <td>${agCell(r)}</td><td colspan="4">${mxDim("不在账号管理中")}</td></tr>`;
   box.innerHTML = `<div class="table-wrap"><table class="mx-table">
     <tr><th>账号</th><th>Antigravity</th><th>Colab</th><th>Flow 积分</th><th>Cloud 赠金</th><th>云盘</th></tr>
@@ -2915,6 +2959,14 @@ function renderOverviewTodo() {
   }
   const c = lastSelfCheck?.counts || {};
   if ((c.fail || 0) + (c.warn || 0)) add(c.fail ? "crit" : "warn", `环境自检：${c.fail || 0} 个失败、${c.warn || 0} 个警告`, "查看", "switchView('selfcheck')");
+
+  for (const r of agAccounts || []) {
+    const st = agState(r);
+    const em = r.extra?.email || r.account || "";
+    if (st.kind === "verify") add("warn", `Antigravity 账号 <b>${escHtml(agLabel(r))}</b> 需要完成 Google 验证，额度暂时读不到`, "去验证", `agVerify('${escHtml(em)}')`);
+    else if (st.kind === "partial") add("", `Antigravity 账号 <b>${escHtml(agLabel(r))}</b> 的每周额度要完成 Google 验证后才能读取（5 小时额度正常）`, "去验证", `agVerify('${escHtml(em)}')`);
+    else if (st.kind === "reauth" || st.kind === "denied") add("warn", `Antigravity 账号 <b>${escHtml(agLabel(r))}</b>${st.text}`, "查看", "switchView('antigravity')");
+  }
 
   // Per-account items, every account in the hub; the account name leads when there is more than one.
   const accts = acctOverview?.accounts || {};
@@ -3700,6 +3752,7 @@ async function loadAccounts(force = false) {
     const [ov, ag] = await Promise.all([
       fetch(`/api/accounts/overview${force ? "?refresh=1" : ""}`),
       fetch(`/api/antigravity${force ? "?refresh=1" : ""}`).then(r => r.json()).catch(() => ({})),
+      loadAgLive(force).catch(() => {}),
     ]);
     const ovData = await ov.json();
     if (Array.isArray(ag.accounts)) agAccounts = ag.accounts;
@@ -3733,7 +3786,7 @@ function renderAccountCard(r) {
   const b = [];
   if (cur) b.push(`<span class="pill blue" title="Colab 探测、抢卡使用的账号；在 Colab 页面右上角切换">Colab 抢卡账号</span>`);
   const agRow = (agAccounts || []).find(x => x.hub_name === r.name);
-  if (agRow?.extra?.current_in_tools) b.push(`<span class="pill blue" title="Antigravity 桌面版当前登录的就是这个账号">Antigravity 桌面版在用</span>`);
+  if (agRow && agIsCurrent(agRow, "classic")) b.push(`<span class="pill blue" title="Antigravity 桌面版当前登录的就是这个账号">Antigravity 桌面版在用</span>`);
   if (r.cli_active) b.push(`<span class="pill" title="colab 命令行的全局默认账号">CLI 默认</span>`);
   if (acctData.hold_account === r.name) b.push(`<span class="pill amber">占卡中</span>`);
   if (appState?.probe_account === r.name && !cur) b.push(`<span class="pill amber" title="${escHtml(appState.failover_note || "")}">自动切换使用中</span>`);
@@ -3768,11 +3821,48 @@ function renderAccountCard(r) {
   </div>`;
 }
 
+const svcRow = (name, state, btns = "") =>
+  `<div class="svc-row"><span class="svc-name">${name}</span><div class="svc-state">${state}</div><div class="svc-btns">${btns}</div></div>`;
+
+// Antigravity row of an account card; same states and actions as the Antigravity page.
+function agServiceRow(agRow, email) {
+  const st = agState(agRow);
+  const em = escHtml(agRow?.extra?.email || email || "");
+  const view = `<button class="btn btn-sm" onclick="switchView('antigravity')">查看额度</button>`;
+  if (st.kind === "none") return svcRow("Antigravity", `<span class="pill">未授权</span><span class="svc-hint">直连查询 5h / 每周额度</span>`,
+    `<button class="btn btn-sm btn-primary" data-act="ag-auth" data-email="${em}">授权</button>`);
+  if (st.kind === "ok") return svcRow("Antigravity", `${agStatePill(st)}${agRow.extra?.tier ? `<span class="svc-hint">${escHtml(agRow.extra.tier)}</span>` : ""}`, view);
+  if (st.kind === "partial") return svcRow("Antigravity", `<span class="pill emerald">已授权</span>${agStatePill(st)}`, view);
+  if (st.kind === "verify") return svcRow("Antigravity", `<span class="pill emerald">已授权</span>${agStatePill({ ...st, text: "额度需验证" })}`, `<button class="btn btn-sm btn-primary" data-act="ag-verify" data-email="${em}">去验证</button>`);
+  if (st.kind === "reauth" || st.kind === "denied") return svcRow("Antigravity", agStatePill(st), `<button class="btn btn-sm btn-primary" data-act="ag-auth" data-email="${em}">重新授权</button>`);
+  return svcRow("Antigravity", agStatePill(st), view);
+}
+
+// An e-mail authorised only on the Antigravity page (not in the accounts hub): shown, not merged.
+function renderAgOnlyCard(a) {
+  const email = a.extra?.email || a.account || "";
+  const b = [`<span class="pill" title="只在 Antigravity 页授权过，没有加入账号管理">仅 Antigravity</span>`];
+  if (agIsCurrent(a, "classic")) b.push(`<span class="pill blue">Antigravity 桌面版在用</span>`);
+  return `<div class="acct-card">
+    <div class="acct-card-head">
+      <span class="acct-dot"></span>
+      <div style="min-width:0;">
+        <div class="acct-title">${escHtml(a.extra?.antigravity_account || agLabel(a))}</div>
+        <div class="acct-sub">${escHtml(email)}</div>
+      </div>
+    </div>
+    <div class="acct-badges">${b.join("")}</div>
+    <div class="svc-list">${agServiceRow(a, email)}</div>
+    <div class="acct-actions">
+      <button class="btn btn-sm" onclick="switchView('antigravity')">在 Antigravity 页管理</button>
+    </div>
+  </div>`;
+}
+
 // One Google e-mail = one account; every service it can be authorised for is a row with its own action.
 function acctServiceRows(r, snaps, agRow, web) {
   const nm = escHtml(r.name);
-  const row = (name, state, btns = "") =>
-    `<div class="svc-row"><span class="svc-name">${name}</span><div class="svc-state">${state}</div><div class="svc-btns">${btns}</div></div>`;
+  const row = svcRow;
   const rows = [];
   const a = r.auth || {};
   const colabState = a.ready === true ? `<span class="pill emerald">已授权</span>`
@@ -3789,19 +3879,7 @@ function acctServiceRows(r, snaps, agRow, web) {
     : `<span class="pill">未授权</span><span class="svc-hint">挂载云盘、读取存储额度</span>`;
   rows.push(row("Google Drive", driveState,
     `<button class="btn btn-sm${d.ready && !storBad ? "" : " btn-primary"}" data-act="drive" data-name="${nm}">${d.ready ? "重新授权" : "授权"}</button>`));
-  const agUnauth = agRow && agRow.status === "unauthorized";
-  const agEmail = escHtml(r.email || "");
-  const agState = agUnauth
-    ? `<span class="pill crimson" title="${escHtml(agRow.error || "")}">需重新授权</span>`
-    : agRow
-      ? `<span class="pill emerald">已授权</span>${agRow.extra?.tier ? `<span class="svc-hint">${escHtml(agRow.extra.tier)}</span>` : ""}`
-      : `<span class="pill">未授权</span><span class="svc-hint">直连查询 5h / 每周额度</span>`;
-  rows.push(row("Antigravity", agState,
-    agUnauth
-      ? `<button class="btn btn-sm btn-primary" data-act="ag-auth" data-email="${agEmail}">重新授权</button>`
-      : agRow
-        ? `<button class="btn btn-sm" onclick="switchView('antigravity')">查看额度</button>`
-        : `<button class="btn btn-sm btn-primary" data-act="ag-auth" data-email="${agEmail}">授权</button>`));
+  rows.push(agServiceRow(agRow, r.email || ""));
   if (web.note) rows.push(`<div class="svc-row"><span class="svc-name">网页读取</span><div class="svc-wide">${web.note}</div></div>`);
   return rows;
 }
@@ -3810,8 +3888,9 @@ function renderAccounts() {
   if (!acctData) return;
   renderAccountKpis();
   const rows = acctData.accounts || [];
-  document.getElementById("acctGrid").innerHTML = rows.length
-    ? rows.map(renderAccountCard).join("")
+  const agOnly = (agAccounts || []).filter(x => !x.hub_name);
+  document.getElementById("acctGrid").innerHTML = rows.length || agOnly.length
+    ? rows.map(renderAccountCard).join("") + agOnly.map(renderAgOnlyCard).join("")
     : `<div class="card-sub">还没有账号，点击右上角「添加账号」。</div>`;
   renderColabAccountSwitch();
 }
@@ -3831,6 +3910,7 @@ document.getElementById("acctGrid").addEventListener("click", e => {
   else if (act === "flow-refresh") flowRefresh(name, btn);
   else if (act === "flow-disconnect") flowDisconnect(name);
   else if (act === "ag-auth") startAgOAuth(btn.dataset.email || "");
+  else if (act === "ag-verify") agVerify(btn.dataset.email || "");
 });
 
 async function useAccount(name) {
@@ -4225,7 +4305,8 @@ function fmtCountdown(iso) {
   if (!d || isNaN(d)) return "";
   const s = Math.round((d.getTime() - Date.now()) / 1000);
   if (s <= 0) return "已重置";
-  const dd = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.ceil((s % 3600) / 60);
+  const m = Math.ceil(s / 60);  // round up once, so 4h 59m 40s reads "5h 0m", never "4h 60m"
+  const dd = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
   return dd ? `${dd}d ${hh}h` : hh ? `${hh}h ${mm}m` : `${mm}m`;
 }
 
@@ -4486,10 +4567,7 @@ for (const id of ["bnGrid", "bnOther"]) {
 }
 
 // ---------------------------------------------------------------- Antigravity module (v2.10 standalone direct OAuth + Cloud Code API)
-let agLive = null;        // optional {agy, ide, classic} -> email when Antigravity Tools CLI happens to be installed
 let agBusy = false;
-const hasAgBridge = () => Boolean(window.pywebview?.api?.antigravity_switch);
-
 async function loadAntigravity(force = false) {
   const btn = document.getElementById("btnAgRefresh");
   if (btn && force) { btn.disabled = true; btn.textContent = "刷新中..."; }
@@ -4501,12 +4579,7 @@ async function loadAntigravity(force = false) {
     if (g.error) throw new Error(g.error);
     agAccounts = g.accounts || [];
     agOAuth = g.oauth || { configured: false, source: "none", client_id_masked: "" };
-    if (hasAgBridge()) {
-      const cur = await window.pywebview.api.antigravity_current().catch(() => null);
-      agLive = cur?.ok && cur?.installed ? cur.current : null;
-    } else {
-      agLive = null;
-    }
+    await loadAgLive(true);
     renderAntigravity();
     if (force) showToast("Antigravity 额度已刷新", "emerald");
   } catch (e) {
@@ -4587,7 +4660,8 @@ function renderAntigravity() {
     if (best && r === best && rows.length > 1) pills.push(`<span class="pill emerald">余量最高</span>`);
     if (ex.tier) pills.push(`<span class="pill ${/pro|ultra/i.test(ex.tier) ? "tier-pro" : ""}">${escHtml(ex.tier)}</span>`);
     pills.push(r.hub_name ? `<span class="pill" title="账号管理中的「${escHtml(r.hub_name)}」">已在账号管理</span>` : `<span class="pill">独立账号</span>`);
-    if (r.status === "unauthorized") pills.push(`<span class="pill crimson">需重新授权</span>`);
+    const st = agState(r);
+    if (st.kind !== "ok") pills.push(agStatePill(st));
     else if (ex.stale) pills.push(`<span class="pill amber">数据较旧</span>`);
 
     const body = r.status === "ok"
@@ -4595,10 +4669,16 @@ function renderAntigravity() {
       : `<div class="prov-err">${escHtml(r.error || r.status)}</div>`;
 
     const btns = [];
-    if (r.status === "unauthorized") {
-      btns.push(`<button class="btn btn-sm btn-primary" data-ag-act="reauth" data-email="${em}" ${agBusy ? "disabled" : ""}>重新授权</button>`);
+    const dis = agBusy ? "disabled" : "";
+    if (st.kind === "verify") {
+      btns.push(`<button class="btn btn-sm btn-primary" data-ag-act="verify" data-email="${em}">去 Google 验证</button>`);
+      btns.push(`<button class="btn btn-sm" data-ag-act="refresh" data-email="${em}" ${dis}>重新检查</button>`);
+    } else if (st.kind === "reauth" || st.kind === "denied") {
+      btns.push(`<button class="btn btn-sm btn-primary" data-ag-act="reauth" data-email="${em}" ${dis}>重新授权</button>`);
+      if (st.kind === "denied") btns.push(`<button class="btn btn-sm" data-ag-act="refresh" data-email="${em}" ${dis}>重新检查</button>`);
     } else {
-      btns.push(`<button class="btn btn-sm" data-ag-act="refresh" data-email="${em}" ${agBusy ? "disabled" : ""}>刷新</button>`);
+      if (st.kind === "partial") btns.push(`<button class="btn btn-sm" data-ag-act="verify" data-email="${em}">去 Google 验证</button>`);
+      btns.push(`<button class="btn btn-sm" data-ag-act="refresh" data-email="${em}" ${dis}>刷新</button>`);
     }
     if (agLive && hasAgBridge()) {
       const sw = (t, on) => on
@@ -4629,6 +4709,7 @@ document.getElementById("agGrid").addEventListener("click", e => {
   const act = actBtn.dataset.agAct;
   if (act === "refresh") agRefreshOne(email, actBtn);
   else if (act === "reauth") startAgOAuth(email);
+  else if (act === "verify") agVerify(email);
   else if (act === "remove") agRemoveAccount(email);
 });
 

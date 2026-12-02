@@ -238,6 +238,8 @@ class TierAndQuotaApiTests(unittest.TestCase):
         self.assertEqual(by_key["ag_3p-5h"].remaining_fraction, 0.0)
 
     def test_null_paid_and_current_tier_is_free_and_summary_403_not_masked(self) -> None:
+        models_body = {"models": {"gemini-4-neon": {"quotaInfo": {"remainingFraction": 0.4}}}}
+
         def fake_unverified(url, **kw):
             if "loadCodeAssist" in url:
                 return 200, json.dumps({
@@ -245,20 +247,76 @@ class TierAndQuotaApiTests(unittest.TestCase):
                     "ineligibleTiers": [{"tierId": "free-tier", "reasonCode": "VALIDATION_REQUIRED"}],
                 })
             if "fetchAvailableModels" in url:
-                return 200, json.dumps({
-                    "models": {"gemini-4-neon": {"quotaInfo": {"remainingFraction": 1.0}}}
-                })
+                return 200, json.dumps(models_body)
             if "retrieveUserQuotaSummary" in url:
                 return 403, json.dumps({"error": {"code": 403, "message": "Verify your account to continue.",
                                                   "details": [{"reason": "VALIDATION_REQUIRED"}]}})
             raise AssertionError(url)
 
+        # Summary gated, but the models endpoint still carries real per-model quota: show it, flag the gate.
         q, _ = agc.fetch_quota("fake-access", http_call=fake_unverified, sleep=lambda _: None)
         self.assertEqual(q["subscription_tier"], "FREE")
         self.assertEqual(q["raw_tier"], "free-tier")
-        self.assertTrue(q["is_forbidden"])
+        self.assertFalse(q["is_forbidden"])
         self.assertTrue(q["validation_blocked"])
+        self.assertTrue(q["summary_blocked"])
+        by_key = {m.key: m for m in parse_quota(q)}
+        self.assertAlmostEqual(by_key["ag_gemini-5h"].remaining_fraction, 0.4)
+
+        # No model-level quota to fall back on: the block is reported, never a fake 100%.
+        models_body = {"models": {"gemini-4-neon": {}}}
+        q2, _ = agc.fetch_quota("fake-access", http_call=fake_unverified, sleep=lambda _: None)
+        self.assertTrue(q2["is_forbidden"])
+        self.assertTrue(q2["validation_blocked"])
+        self.assertEqual(q2["quota_groups"], [])
+
+    def test_summary_403_without_validation_stays_forbidden(self) -> None:
+        def fake(url, **kw):
+            if "loadCodeAssist" in url:
+                return 200, json.dumps({"paidTier": {"id": "g1-pro-tier"}})
+            if "fetchAvailableModels" in url:
+                return 200, json.dumps({"models": {"gemini-4": {"quotaInfo": {"remainingFraction": 0.9}}}})
+            return 403, json.dumps({"error": {"code": 403, "message": "PERMISSION_DENIED"}})
+
+        q, _ = agc.fetch_quota("fake-access", http_call=fake, sleep=lambda _: None)
+        self.assertTrue(q["is_forbidden"])
+        self.assertFalse(q["validation_blocked"])
         self.assertEqual(q["quota_groups"], [])
+
+    def test_extract_validation_url_only_trusts_google_https(self) -> None:
+        body = json.dumps({"error": {"code": 403, "message": "VALIDATION_REQUIRED", "details": [
+            {"metadata": {"validation_url": "https://accounts.google.com/signin/continue?x=1"}}]}})
+        self.assertEqual(agc.extract_validation_url(body), "https://accounts.google.com/signin/continue?x=1")
+        self.assertEqual(agc.extract_validation_url({"validationUrl": "https://support.google.com/a"}),
+                         "https://support.google.com/a")
+        self.assertEqual(agc.extract_validation_url("see https://support.google.com/x/y. ok"),
+                         "https://support.google.com/x/y")
+        for bad in ("https://evil.example.com/x", "http://accounts.google.com/x",
+                    "https://google.com.evil.example/x", "https://user:pw@accounts.google.com/x",
+                    "javascript:alert(1)"):
+            self.assertIsNone(agc.extract_validation_url({"validation_url": bad}), bad)
+        self.assertIsNone(agc.extract_validation_url("no link here"))
+
+    def test_fetch_quota_carries_validation_url(self) -> None:
+        def fake(url, **kw):
+            if "loadCodeAssist" in url:
+                return 200, json.dumps({"ineligibleTiers": [{
+                    "tierId": "free-tier", "reasonCode": "VALIDATION_REQUIRED",
+                    "validationUrl": "https://accounts.google.com/verify-from-lca"}]})
+            return 403, json.dumps({"error": {"message": "VALIDATION_REQUIRED: verify your account"}})
+
+        q, _ = agc.fetch_quota("fake-access", http_call=fake, sleep=lambda _: None)
+        self.assertTrue(q["validation_blocked"])
+        self.assertEqual(q["validation_url"], "https://accounts.google.com/verify-from-lca")
+
+        def fake_body(url, **kw):
+            if "loadCodeAssist" in url:
+                return 200, json.dumps({"currentTier": {"id": "free-tier"}})
+            return 403, json.dumps({"error": {"message": "VALIDATION_REQUIRED", "details": [
+                {"metadata": {"validation_url": "https://accounts.google.com/from-403"}}]}})
+
+        q2, _ = agc.fetch_quota("fake-access", http_call=fake_body, sleep=lambda _: None)
+        self.assertEqual(q2["validation_url"], "https://accounts.google.com/from-403")
 
 
 class ProviderAndOAuthManagerTests(unittest.TestCase):
@@ -326,6 +384,44 @@ class ProviderAndOAuthManagerTests(unittest.TestCase):
         snap = p.refresh_account("pro@example.com", force=True)
         self.assertEqual(snap.status, UNAUTHORIZED)
         self.assertIn("invalid_grant", snap.error)
+
+    def test_validation_block_exposes_link_not_tokens(self) -> None:
+        def fake(url, **kw):
+            if "loadCodeAssist" in url:
+                return 200, json.dumps({"currentTier": {"id": "free-tier"}})
+            return 403, json.dumps({"error": {"message": "VALIDATION_REQUIRED", "details": [
+                {"metadata": {"validation_url": "https://accounts.google.com/from-403"}}]}})
+
+        p = AntigravityProvider(email_of={}.get, home=self.home, http_call=fake)
+        p.store.upsert("v@example.com", token={"access_token": "LIVE_TOK", "refresh_token": "R_TOK",
+                                               "expiry_ts": int(time.time()) + 3600})
+        snap = p.refresh_account("v@example.com", force=True)
+        self.assertEqual(snap.status, ERROR)
+        self.assertTrue(snap.extra["validation_blocked"])
+        self.assertTrue(snap.extra["forbidden"])
+        self.assertEqual(snap.extra["validation_url"], "https://accounts.google.com/from-403")
+        dumped = json.dumps(snap.to_dict())
+        self.assertNotIn("LIVE_TOK", dumped)
+        self.assertNotIn("R_TOK", dumped)
+
+    def test_summary_only_validation_keeps_5h_quota_ok(self) -> None:
+        def fake(url, **kw):
+            if "loadCodeAssist" in url:
+                return 200, json.dumps({"paidTier": {"id": "g1-pro-tier"}})
+            if "fetchAvailableModels" in url:
+                return 200, json.dumps({"models": {"gemini-4": {"quotaInfo": {"remainingFraction": 0.7}}}})
+            return 403, json.dumps({"error": {"message": "VALIDATION_REQUIRED", "details": [
+                {"metadata": {"validation_url": "https://accounts.google.com/from-403"}}]}})
+
+        p = AntigravityProvider(email_of={}.get, home=self.home, http_call=fake)
+        p.store.upsert("w@example.com", token={"access_token": "LIVE_TOK", "refresh_token": "R_TOK",
+                                               "expiry_ts": int(time.time()) + 3600})
+        snap = p.refresh_account("w@example.com", force=True)
+        self.assertEqual(snap.status, OK)
+        self.assertTrue(snap.extra["summary_blocked"])
+        self.assertTrue(snap.extra["validation_blocked"])
+        self.assertEqual(snap.extra["validation_url"], "https://accounts.google.com/from-403")
+        self.assertAlmostEqual(snap.metrics[0].remaining_fraction, 0.7)
 
     def test_loopback_oauth_callback_and_manual_code(self) -> None:
         def fake_http(url, **kw):

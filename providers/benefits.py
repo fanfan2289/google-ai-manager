@@ -49,6 +49,8 @@ BENEFITS: list[dict[str, Any]] = [
 # Hosts the desktop shell may open in the system browser (also used for OAuth consent links).
 EXTERNAL_URL_PREFIXES: tuple[str, ...] = (
     "https://accounts.google.com/",
+    "https://myaccount.google.com/",
+    "https://support.google.com/",
     "https://one.google.com/",
     "https://colab.research.google.com/",
     "https://antigravity.google/",

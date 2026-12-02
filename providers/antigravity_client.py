@@ -470,8 +470,13 @@ def fetch_project_and_tier(
     access_token: str,
     *,
     http_call: Callable[..., tuple[int, str]] = _http_call,
+    info: dict[str, Any] | None = None,
 ) -> tuple[str | None, str | None, str | None]:
-    """Call `v1internal:loadCodeAssist` (Daily -> Sandbox -> Prod) for project_id and tier."""
+    """Call `v1internal:loadCodeAssist` (Daily -> Sandbox -> Prod) for project_id and tier.
+
+    When `info` is given, a Google verification link found in the response (e.g. on an
+    `ineligibleTiers` entry) is stored as `info["validation_url"]`.
+    """
     payload = {"metadata": {"ideType": "ANTIGRAVITY"}}
     headers = _api_headers(access_token)
     for ep in LOAD_CODE_ASSIST_ENDPOINTS:
@@ -489,6 +494,10 @@ def fetch_project_and_tier(
             continue
         if not isinstance(data, dict):
             continue
+        if info is not None:
+            vurl = extract_validation_url(data)
+            if vurl:
+                info["validation_url"] = vurl
         project_id = data.get("cloudaicompanionProject")
         project_id = str(project_id).strip() if isinstance(project_id, str) and project_id.strip() else None
 
@@ -508,6 +517,59 @@ def fetch_project_and_tier(
         sub_tier = norm if norm in KNOWN_TIERS else "FREE"
         return project_id, sub_tier, raw_tier
     return None, None, None
+
+
+_URL_RE = re.compile(r"""https://[^\s"'<>\\]+""")
+
+
+def _safe_validation_url(raw: Any) -> str | None:
+    """Accept only `https://` links on google.com (or its subdomains); anything else is dropped."""
+    if not isinstance(raw, str):
+        return None
+    url = raw.strip()
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not (host == "google.com" or host.endswith(".google.com")):
+        return None
+    if parts.username or parts.password or parts.port not in (None, 443):
+        return None
+    return url[:2048]
+
+
+def extract_validation_url(payload: Any) -> str | None:
+    """Find Google's verification link in a 403 / loadCodeAssist body (JSON or text).
+
+    Looks for `validation_url` / `validationUrl` keys first (anywhere in the JSON tree), then any
+    google.com https link in the text. Returns None when nothing safe is found.
+    """
+    obj = payload
+    if isinstance(payload, str):
+        try:
+            obj = json.loads(payload)
+        except ValueError:
+            obj = None
+    stack: list[Any] = [obj] if obj is not None else []
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if str(k).replace("_", "").lower() == "validationurl":
+                    url = _safe_validation_url(v)
+                    if url:
+                        return url
+                if isinstance(v, (dict, list)):
+                    stack.append(v)
+        elif isinstance(node, list):
+            stack.extend(node)
+    text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False) if payload is not None else ""
+    for m in _URL_RE.finditer(text):
+        url = _safe_validation_url(m.group(0).rstrip(".,);]"))
+        if url:
+            return url
+    return None
 
 
 def _is_validation_block(text: str) -> bool:
@@ -570,6 +632,7 @@ def fetch_available_models(
                 "forbidden": True,
                 "validation_blocked": is_val,
                 "forbidden_reason": reason,
+                "validation_url": extract_validation_url(body) if is_val else None,
                 "has_claude_or_gpt": False,
                 "models_count": 0,
                 "fallback_groups": [],
@@ -711,6 +774,7 @@ def fetch_quota_summary(
                 "forbidden": True,
                 "validation_blocked": is_val,
                 "forbidden_reason": reason,
+                "validation_url": extract_validation_url(body) if is_val else None,
             }
         if not (200 <= status < 300):
             continue
@@ -779,7 +843,8 @@ def fetch_quota(
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[dict[str, Any], str | None]:
     """Fetch complete Antigravity quota snapshot (tier + 5h/weekly groups + 403 detection)."""
-    fresh_pid, fresh_tier, fresh_raw = fetch_project_and_tier(access_token, http_call=http_call)
+    lca_info: dict[str, Any] = {}
+    fresh_pid, fresh_tier, fresh_raw = fetch_project_and_tier(access_token, http_call=http_call, info=lca_info)
     project_id = fresh_pid or cached_project_id
     sub_tier = resolve_subscription_tier(fresh_tier or existing_tier)
     raw_tier = fresh_raw or existing_raw_tier
@@ -794,13 +859,32 @@ def fetch_quota(
             "is_forbidden": True,
             "validation_blocked": bool(models_res.get("validation_blocked")),
             "forbidden_reason": models_res.get("forbidden_reason"),
+            "validation_url": (models_res.get("validation_url") or lca_info.get("validation_url"))
+            if models_res.get("validation_blocked") else None,
             "quota_groups": [],
             "models_count": 0,
         }, project_id
 
     summary_res = fetch_quota_summary(access_token, project_id, http_call=http_call)
+    fallback = models_res.get("fallback_groups") or []
+    if summary_res.get("forbidden") and summary_res.get("validation_blocked") and fallback:
+        # Only the grouped 5h / weekly summary is gated behind VALIDATION_REQUIRED; the model-level 5h
+        # quota from fetchAvailableModels (real per-model quotaInfo) still comes back, so show that and
+        # flag the weekly window as needing the owner's verification.
+        return {
+            "last_updated": now_ts,
+            "subscription_tier": sub_tier,
+            "raw_tier": raw_tier,
+            "is_forbidden": False,
+            "validation_blocked": True,
+            "summary_blocked": True,
+            "forbidden_reason": summary_res.get("forbidden_reason"),
+            "validation_url": summary_res.get("validation_url") or lca_info.get("validation_url"),
+            "quota_groups": fallback,
+            "models_count": int(models_res.get("models_count") or 0),
+        }, project_id
     if summary_res.get("forbidden"):
-        # Propagate 403 from retrieveUserQuotaSummary instead of falling back to static 100% models.
+        # Any other 403 (or no model-level quota to fall back on): report the block, never a fake 100%.
         return {
             "last_updated": now_ts,
             "subscription_tier": sub_tier,
@@ -808,6 +892,8 @@ def fetch_quota(
             "is_forbidden": True,
             "validation_blocked": bool(summary_res.get("validation_blocked")),
             "forbidden_reason": summary_res.get("forbidden_reason"),
+            "validation_url": (summary_res.get("validation_url") or lca_info.get("validation_url"))
+            if summary_res.get("validation_blocked") else None,
             "quota_groups": [],
             "models_count": 0,
         }, project_id
@@ -827,6 +913,7 @@ def fetch_quota(
         "is_forbidden": False,
         "validation_blocked": False,
         "forbidden_reason": None,
+        "validation_url": None,
         "quota_groups": groups,
         "models_count": int(models_res.get("models_count") or 0),
     }, project_id
@@ -1049,6 +1136,7 @@ __all__ = [
     "exchange_code",
     "fetch_available_models",
     "fetch_project_and_tier",
+    "extract_validation_url",
     "fetch_quota",
     "fetch_quota_summary",
     "fetch_user_info",
