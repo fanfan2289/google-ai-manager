@@ -51,7 +51,7 @@ UI_HTML_PATH = SCRIPT_DIR / "monitor_ui.html"
 STATIC_DIR = SCRIPT_DIR / "static"
 STATIC_RE = re.compile(r"^[a-z0-9_-]{1,64}\.(png|svg|woff2)$")
 STATIC_TYPES = {"png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2"}
-APP_VERSION = "2.9.6"
+APP_VERSION = "2.10.1"
 
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
@@ -135,6 +135,7 @@ from providers import remote_runner  # noqa: E402
 from providers import colab_sessions  # noqa: E402
 from providers import hold_keepalive  # noqa: E402
 from providers import localguard  # noqa: E402
+from providers import antigravity_client as ag_client  # noqa: E402
 from providers.antigravity import AntigravityProvider  # noqa: E402
 from providers.flow_credits import FlowCreditsProvider, FlowReportError, usage_stats, validate_report  # noqa: E402
 from providers.gcp_credits import GcpCreditsProvider, expiring as gcp_expiring, validate_gcp_report  # noqa: E402
@@ -620,7 +621,11 @@ class MonitorEngine:
         self.providers.register(colab_provider.ColabProvider())
         self.providers.register(GoogleStorageProvider())
         self.accounts = AccountsHub(colab_bin=self._colab_bin(), env=self._colab_env)
-        self.providers.register(AntigravityProvider(email_of=self.accounts.email_of))
+        self.antigravity = AntigravityProvider(
+            email_of=self.accounts.email_of,
+            on_account_changed=self._on_antigravity_changed,
+        )
+        self.providers.register(self.antigravity)
         self.flow = FlowCreditsProvider(enabled=lambda: bool(getattr(self, "config", {}).get("flow_credits_on")))
         self.providers.register(self.flow)
         self.gcp = GcpCreditsProvider(enabled=lambda: bool(getattr(self, "config", {}).get("gcp_credits_on")))
@@ -1007,19 +1012,39 @@ class MonitorEngine:
             b["snapshot"] = snaps.get(b.get("provider") or "")
             items.append(b)
         return {"account": acct, "plans_url": benefits_catalog.PLANS_URL, "items": items,
-                "antigravity_accounts": self.antigravity_accounts()}
+                "antigravity_accounts": self.antigravity_accounts(refresh=force)}
 
-    def antigravity_accounts(self) -> list[dict[str, Any]]:
-        """All Antigravity Tools accounts; `in_hub` / `hub_name` link them to accounts-hub entries by email."""
-        ag = self.providers.get("antigravity")
+    def _on_antigravity_changed(self, email: str) -> None:
+        want = (email or "").strip().lower()
+        if not want:
+            self.providers.invalidate()
+            return
+        matched = False
+        for name in self.accounts.names():
+            if (self.accounts.email_of(name) or "").lower() == want:
+                self.providers.invalidate(name)
+                matched = True
+        if not matched:
+            self.providers.invalidate()
+
+    def antigravity_accounts(self, *, refresh: bool = False) -> list[dict[str, Any]]:
+        """All directly authorized Antigravity accounts; `hub_name` links them to accounts-hub entries by email."""
+        ag = self.antigravity
         hub = {(self.accounts.email_of(n) or "").lower(): n for n in self.accounts.names()}
         rows = []
-        for snap in ag.all_accounts():
+        for snap in ag.all_accounts(refresh=refresh):
             email = str((snap.get("extra") or {}).get("email") or "").lower()
             snap["hub_name"] = hub.get(email) if email else None
             snap["in_hub"] = snap["hub_name"] is not None
             rows.append(snap)
         return rows
+
+    def antigravity_payload(self, *, refresh: bool = False) -> dict[str, Any]:
+        return {
+            "accounts": self.antigravity_accounts(refresh=refresh),
+            "oauth": self.antigravity.oauth_config(),
+            "tools": {},
+        }
 
     # ------------------------------------------------------------------ first-run self check (M4)
     def self_check(self, *, force: bool = False) -> dict[str, Any]:
@@ -1098,11 +1123,13 @@ class MonitorEngine:
             return selfcheck.INFO, "未检测到 Windows 用户目录（非 WSL 环境时可忽略）", "可设置环境变量 GAM_WIN_HOME"
 
         def antigravity():
-            ok, reason = self.providers.get("antigravity").availability()
-            if ok:
-                n = len(self.providers.get("antigravity").list_accounts())
-                return selfcheck.OK, f"Antigravity Tools 本地缓存可读（{n} 个账号）"
-            return selfcheck.INFO, reason, "可选：安装并登录 Antigravity Tools 以显示 Antigravity 额度"
+            accts = self.antigravity.list_accounts()
+            cfg = self.antigravity.oauth_config()
+            if accts:
+                return selfcheck.OK, f"已直连 {len(accts)} 个 Antigravity 账号（独立 OAuth，不依赖 Antigravity Tools）"
+            if cfg.get("configured"):
+                return selfcheck.INFO, "OAuth 客户端已就绪，尚未授权 Antigravity 账号", "打开「Antigravity」页面或账号卡片点击「授权」"
+            return selfcheck.INFO, "尚未配置 Antigravity OAuth 客户端", "打开「Antigravity」页面配置 OAuth 客户端并授权账号"
 
 
         def hold_state():
@@ -1122,7 +1149,7 @@ class MonitorEngine:
             ("app_home", "用户私有目录", app_home),
             ("logs", "本地数据目录", logs_dir),
             ("win_home", "Windows 用户目录", win_home),
-            ("antigravity", "Antigravity Tools（可选）", antigravity),
+            ("antigravity", "Antigravity 额度接口（直连）", antigravity),
             ("hold", "占卡与防扣费守护", hold_state),
         ])
         result["version"] = APP_VERSION
@@ -2654,10 +2681,10 @@ def make_handler(engine: MonitorEngine, listen_host: str | None = None):
                     self._send_json({"error": str(exc)}, status=500)
                 return
 
-            if path == "/api/antigravity":  # every Antigravity Tools account (local cache, no tokens)
+            if path == "/api/antigravity":  # directly authorized Antigravity accounts (no tokens)
+                force = (qs.get("refresh") or ["0"])[0] in ("1", "true", "yes")
                 try:
-                    self._send_json({"accounts": engine.antigravity_accounts(),
-                                     "tools": engine.providers.get("antigravity").tools_settings()})
+                    self._send_json(engine.antigravity_payload(refresh=force))
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, status=500)
                 return
@@ -2929,6 +2956,52 @@ def make_handler(engine: MonitorEngine, listen_host: str | None = None):
                     self._send_json({"ok": True, "config": updated})
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, status=400)
+                return
+
+            if path.startswith("/api/antigravity/"):
+                action = path[len("/api/antigravity/"):]
+                ag = engine.antigravity
+                try:
+                    if action == "oauth-config":
+                        oauth = ag.save_oauth_config(
+                            client_id=body.get("client_id"),
+                            client_secret=body.get("client_secret"),
+                            raw_json=body.get("raw_json"),
+                        )
+                        res = {"ok": True, "oauth": oauth}
+                    elif action == "oauth-start":
+                        res = ag.oauth.start(email_hint=body.get("email"))
+                    elif action == "oauth-status":
+                        res = ag.oauth.status(str(body.get("id") or ""))
+                    elif action == "oauth-cancel":
+                        res = ag.oauth.cancel(str(body.get("id") or ""))
+                    elif action == "oauth-code":
+                        res = ag.oauth.finish_with_code(str(body.get("id") or ""), str(body.get("code") or ""))
+                    elif action == "refresh":
+                        email = str(body.get("email") or "").strip()
+                        if email:
+                            snap = ag.refresh_account(email, force=True).to_dict()
+                            engine._on_antigravity_changed(email)
+                            res = {"ok": True, "snapshot": snap, **engine.antigravity_payload(refresh=False)}
+                        else:
+                            res = {"ok": True, **engine.antigravity_payload(refresh=True)}
+                            engine.providers.invalidate()
+                    elif action == "remove":
+                        email = str(body.get("email") or "").strip()
+                        if not email:
+                            raise ag_client.AntigravityError("请指定要移除的账号邮箱")
+                        removed = ag.remove_account(email)
+                        if not removed:
+                            raise ag_client.AntigravityError("该 Antigravity 账号不存在")
+                        res = {"ok": True, **engine.antigravity_payload(refresh=False)}
+                    else:
+                        self._send_json({"error": "Not found"}, status=404)
+                        return
+                    self._send_json(res)
+                except ag_client.AntigravityError as exc:
+                    self._send_json({"error": str(exc)}, status=400)
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, status=500)
                 return
 
             if path == "/api/settings/proxy":

@@ -1,12 +1,14 @@
-"""Google Antigravity quota windows, read from the Antigravity Tools local cache.
+"""Standalone Google Antigravity quota provider (direct Cloud Code API, zero external tool dependency).
 
-Antigravity Tools (desktop app) keeps, per signed-in Google account, the latest
-`retrieveUserQuotaSummary` result in `~/.antigravity_tools/accounts/<id>.json` (Windows home).
-This provider only reads that cache:
+Accounts and OAuth tokens are stored privately in `~/.google-ai-manager/antigravity_accounts.json`
+(`0600`, outside the repository). Quotas are fetched directly from Google's Cloud Code internal
+endpoints (`loadCodeAssist`, `fetchAvailableModels`, `retrieveUserQuotaSummary`) using the same
+protocol as the open-source Antigravity Manager.
 
-  * no network calls, no tokens — the `token` block of each file is dropped right after
-    parsing and never leaves this module;
-  * data is as fresh as Antigravity Tools last refreshed it (shown as `last_updated`).
+Security invariants:
+  * The `token` block never leaves this module (dropped by `list_accounts()` and never placed
+    into `ProviderSnapshot.extra`, API responses, or error messages).
+  * OAuth client credentials live only in env vars or `~/.google-ai-manager/antigravity_oauth.json`.
 
 Quota windows: per model group (e.g. "Gemini Models", "Claude and GPT models") a 5-hour and a
 weekly bucket with `remaining_fraction` + `reset_time`. A missing fraction means 0 left.
@@ -15,16 +17,19 @@ weekly bucket with `remaining_fraction` + `reset_time`. A missing fraction means
 from __future__ import annotations
 
 import datetime as dt
-import json
+import threading
+import time
 from pathlib import Path
 from typing import Any, Callable
 
+from . import antigravity_client as agc
 from . import paths
-from .base import ERROR, NOT_CONFIGURED, OK, Metric, ProviderSnapshot, QuotaProvider
+from .base import ERROR, NOT_CONFIGURED, OK, UNAUTHORIZED, Metric, ProviderSnapshot, QuotaProvider
 
 WINDOW_LABELS = {"5h": "5 小时", "weekly": "每周", "daily": "每日"}
 WINDOW_ORDER = {"5h": 0, "daily": 1, "weekly": 2}
 STALE_AFTER_S = 6 * 3600
+FORCE_FLOOR_S = 15
 
 
 def _iso_from_unix(ts: Any) -> str | None:
@@ -34,12 +39,21 @@ def _iso_from_unix(ts: Any) -> str | None:
         return None
 
 
+def _norm_email(email: str | None) -> str:
+    return str(email or "").strip().lower()
+
+
 def parse_quota(quota: dict[str, Any]) -> list[Metric]:
     """Antigravity `quota` block -> one percentage Metric per bucket (5h first, then weekly)."""
     metrics: list[Metric] = []
     for group in quota.get("quota_groups") or []:
+        if not isinstance(group, dict):
+            continue
         gname = str(group.get("display_name") or "额度")
-        buckets = sorted(group.get("buckets") or [], key=lambda b: WINDOW_ORDER.get(str(b.get("window")), 9))
+        buckets = sorted(
+            [b for b in (group.get("buckets") or []) if isinstance(b, dict)],
+            key=lambda b: WINDOW_ORDER.get(str(b.get("window")), 9),
+        )
         for b in buckets:
             win = str(b.get("window") or "")
             frac = b.get("remaining_fraction")
@@ -60,6 +74,112 @@ def parse_quota(quota: dict[str, Any]) -> list[Metric]:
     return metrics
 
 
+def accounts_store_path(home: Path | None = None) -> Path:
+    base = home if home is not None else paths.app_home()
+    return base / "antigravity_accounts.json"
+
+
+class AntigravityAccountStore:
+    """Private JSON store (`0600`) for Antigravity OAuth tokens and cached quota snapshots."""
+
+    def __init__(self, path: Path | None = None, home: Path | None = None) -> None:
+        self._path = path
+        self._home = home
+        self._lock = threading.Lock()
+
+    @property
+    def path(self) -> Path:
+        return self._path or accounts_store_path(self._home)
+
+    def _load_raw(self) -> dict[str, dict[str, Any]]:
+        data = paths.read_json(self.path, {})
+        accts = data.get("accounts") if isinstance(data, dict) else None
+        if not isinstance(accts, dict):
+            return {}
+        return {
+            _norm_email(k): v
+            for k, v in accts.items()
+            if _norm_email(k) and isinstance(v, dict)
+        }
+
+    def _save_raw(self, accts: dict[str, dict[str, Any]]) -> None:
+        paths.write_private_json(self.path, {"version": 1, "accounts": accts})
+
+    def list_public(self) -> list[dict[str, Any]]:
+        """Public metadata for every signed-in account (tokens are stripped)."""
+        with self._lock:
+            accts = self._load_raw()
+        out: list[dict[str, Any]] = []
+        for key in sorted(accts):
+            rec = accts[key]
+            out.append({
+                "id": key,
+                "email": rec.get("email") or key,
+                "name": rec.get("name"),
+                "auth_error": rec.get("auth_error"),
+                "has_quota": bool(rec.get("quota")),
+                "added_at": rec.get("added_at"),
+            })
+        return out
+
+    def get_internal(self, email: str) -> dict[str, Any] | None:
+        key = _norm_email(email)
+        if not key:
+            return None
+        with self._lock:
+            rec = self._load_raw().get(key)
+        return dict(rec) if isinstance(rec, dict) else None
+
+    def upsert(
+        self,
+        email: str,
+        *,
+        name: str | None = None,
+        token: dict[str, Any] | None = None,
+        quota: dict[str, Any] | None = None,
+        auth_error: str | None = None,
+        clear_auth_error: bool = False,
+    ) -> dict[str, Any]:
+        key = _norm_email(email)
+        if not key or "@" not in key:
+            raise agc.AntigravityError("邮箱格式不正确")
+        with self._lock:
+            accts = self._load_raw()
+            prev = dict(accts.get(key) or {})
+            rec: dict[str, Any] = {
+                "email": key,
+                "name": name if name is not None else prev.get("name"),
+                "token": dict(prev.get("token") or {}),
+                "quota": prev.get("quota"),
+                "auth_error": prev.get("auth_error"),
+                "added_at": prev.get("added_at") or int(time.time()),
+                "updated_at": int(time.time()),
+            }
+            if token is not None:
+                merged_tok = {**rec["token"], **{k: v for k, v in token.items() if v is not None}}
+                rec["token"] = merged_tok
+            if quota is not None:
+                rec["quota"] = quota
+            if clear_auth_error:
+                rec["auth_error"] = None
+            elif auth_error is not None:
+                rec["auth_error"] = auth_error
+            accts[key] = rec
+            self._save_raw(accts)
+        return {k: v for k, v in rec.items() if k != "token"}
+
+    def remove(self, email: str) -> bool:
+        key = _norm_email(email)
+        if not key:
+            return False
+        with self._lock:
+            accts = self._load_raw()
+            if accts.pop(key, None) is None:
+                return False
+            self._save_raw(accts)
+            return True
+
+
 class AntigravityProvider(QuotaProvider):
     id = "antigravity"
     label = "Google Antigravity"
@@ -67,112 +187,303 @@ class AntigravityProvider(QuotaProvider):
     official_api = False
     min_refresh_seconds = 30
     docs_url = "https://antigravity.google/"
-    description = "5 小时 / 每周窗口剩余额度（读取 Antigravity Tools 本地缓存，不使用任何令牌）"
+    description = "5 小时 / 每周窗口剩余额度（直连 Google Cloud Code 接口，不依赖 Antigravity Tools）"
 
-    def __init__(self, email_of: Callable[[str], str | None] | None = None, root: Path | None = None) -> None:
+    def __init__(
+        self,
+        email_of: Callable[[str], str | None] | None = None,
+        *,
+        home: Path | None = None,
+        store: AntigravityAccountStore | None = None,
+        http_call: Callable[..., tuple[int, str]] | None = None,
+        on_account_changed: Callable[[str], None] | None = None,
+    ) -> None:
         self._email_of = email_of
-        self._root = root
+        self._home = home
+        self.store = store or AntigravityAccountStore(home=home)
+        self._http_call = http_call or agc._http_call
+        self._on_account_changed = on_account_changed
+        self._acct_locks_guard = threading.Lock()
+        self._acct_locks: dict[str, threading.Lock] = {}
+        self.oauth = agc.AntigravityOAuthManager(
+            on_authorized=self._handle_authorized,
+            home=home,
+            http_call=self._http_call,
+        )
 
-    def root(self) -> Path | None:
-        if self._root is not None:
-            return self._root
-        home = paths.windows_home()
-        return home / ".antigravity_tools" if home else None
+    def _lock_for(self, email: str) -> threading.Lock:
+        key = _norm_email(email)
+        with self._acct_locks_guard:
+            return self._acct_locks.setdefault(key, threading.Lock())
+
+    # ------------------------------------------------------------------ config & OAuth
+    def oauth_config(self) -> dict[str, Any]:
+        return agc.public_oauth_config_view(self._home)
+
+    def save_oauth_config(
+        self,
+        *,
+        client_id: str | None = None,
+        client_secret: str | None = None,
+        raw_json: str | None = None,
+    ) -> dict[str, Any]:
+        return agc.save_oauth_client_config(
+            client_id=client_id, client_secret=client_secret, raw_json=raw_json, home=self._home
+        )
+
+    def _handle_authorized(self, tok: dict[str, Any], user: dict[str, str | None]) -> dict[str, Any]:
+        email = _norm_email(user.get("email"))
+        name = user.get("name")
+        quota: dict[str, Any] | None = None
+        project_id: str | None = None
+        try:
+            quota, project_id = agc.fetch_quota(tok["access_token"], http_call=self._http_call)
+        except Exception:  # noqa: BLE001 - still persist the authorized token if initial quota fails
+            quota = None
+        token_record = {
+            "access_token": tok["access_token"],
+            "refresh_token": tok["refresh_token"],
+            "expiry_ts": tok["expiry_ts"],
+            "project_id": project_id,
+        }
+        saved = self.store.upsert(
+            email,
+            name=name,
+            token=token_record,
+            quota=quota,
+            clear_auth_error=True,
+        )
+        if self._on_account_changed:
+            try:
+                self._on_account_changed(email)
+            except Exception:
+                pass
+        return saved
 
     def availability(self) -> tuple[bool, str]:
-        root = self.root()
-        if root and (root / "accounts.json").is_file():
+        if self.store.list_public():
             return True, ""
-        return False, "未检测到 Antigravity Tools 本地数据（~/.antigravity_tools），请先在 Antigravity Tools 登录账号"
+        if agc.load_oauth_client_config(self._home):
+            return True, ""
+        return False, "尚未配置 Antigravity OAuth 客户端或授权账号（打开「Antigravity」页面完成设置）"
 
-    # ------------------------------------------------------------------ cache reading
     def list_accounts(self) -> list[dict[str, Any]]:
-        root = self.root()
-        if not root:
-            return []
-        data = paths.read_json(root / "accounts.json", {}) or {}
-        # Antigravity Tools keeps one "current" per client; the classic IDE has its own pointer.
-        target = data.get("current_target_ide") or "agy"
-        current = data.get("current_classic_account_id") if target == "classic" else data.get("current_account_id")
-        current = current or data.get("current_account_id")
-        out = []
-        for a in data.get("accounts") or []:
-            if isinstance(a, dict) and a.get("id"):
-                out.append({
-                    "id": str(a["id"]),
-                    "email": a.get("email"),
-                    "name": a.get("name"),
-                    "disabled": bool(a.get("disabled")),
-                    "current": a.get("id") == current,
-                })
-        return out
+        return self.store.list_public()
 
-    def _load_account(self, acct_id: str) -> dict[str, Any]:
-        root = self.root()
-        safe = "".join(ch for ch in acct_id if ch.isalnum() or ch in "-_")
-        raw = paths.read_json(root / "accounts" / f"{safe}.json", {}) if root and safe else {}
-        if not isinstance(raw, dict):
-            return {}
-        # Keep only non-secret fields; the token block is discarded here.
-        return {k: raw.get(k) for k in ("quota", "disabled", "banned", "validation_blocked", "email")}
+    def remove_account(self, email: str) -> bool:
+        key = _norm_email(email)
+        removed = self.store.remove(key)
+        if removed and self._on_account_changed:
+            try:
+                self._on_account_changed(key)
+            except Exception:
+                pass
+        return removed
 
-    def snapshot_for_cached_account(self, acct: dict[str, Any], account_label: str) -> ProviderSnapshot:
-        data = self._load_account(acct["id"])
-        quota = data.get("quota") or {}
+    # ------------------------------------------------------------------ live refresh
+    def _ensure_access_token(self, email: str, rec: dict[str, Any], *, force_refresh: bool = False) -> str:
+        tok = rec.get("token") if isinstance(rec.get("token"), dict) else {}
+        access = str(tok.get("access_token") or "").strip()
+        refresh = str(tok.get("refresh_token") or "").strip()
+        expiry = float(tok.get("expiry_ts") or 0)
+        now = time.time()
+        if access and not force_refresh and expiry > now + agc.TOKEN_REFRESH_SKEW_S:
+            return access
+        if not refresh:
+            raise agc.AntigravityAuthError("缺少 refresh_token，请重新授权 Antigravity")
+        cfg = agc.load_oauth_client_config(self._home)
+        if not cfg:
+            raise agc.AntigravityConfigError("未找到 OAuth 客户端配置，无法刷新令牌")
+        refreshed = agc.refresh_access_token(
+            cfg["client_id"], cfg["client_secret"], refresh, http_call=self._http_call
+        )
+        self.store.upsert(
+            email,
+            token={
+                "access_token": refreshed["access_token"],
+                "refresh_token": refreshed["refresh_token"],
+                "expiry_ts": refreshed["expiry_ts"],
+            },
+            clear_auth_error=True,
+        )
+        return refreshed["access_token"]
+
+    def _record_to_snapshot(self, rec: dict[str, Any], account_label: str, *, error_override: str | None = None) -> ProviderSnapshot:
+        email = str(rec.get("email") or account_label)
+        quota = rec.get("quota") if isinstance(rec.get("quota"), dict) else {}
         last = quota.get("last_updated")
-        extra = {
-            "antigravity_account": acct.get("name") or acct.get("email"),
-            "email": acct.get("email"),
+        extra: dict[str, Any] = {
+            "antigravity_account": rec.get("name") or email,
+            "email": email,
             "tier": quota.get("subscription_tier"),
             "last_updated_iso": _iso_from_unix(last),
-            "stale": isinstance(last, (int, float)) and (dt.datetime.now().timestamp() - float(last)) > STALE_AFTER_S,
-            "current_in_tools": acct.get("current", False),
+            "stale": isinstance(last, (int, float)) and (time.time() - float(last)) > STALE_AFTER_S,
+            "source": "direct",
         }
-        if data.get("banned") or quota.get("is_forbidden"):
-            return ProviderSnapshot(provider=self.id, account=account_label, status=ERROR, extra=extra,
-                                    error=f"Antigravity 拒绝访问：{quota.get('forbidden_reason') or '账号被封禁或受限'}")
+        if quota.get("models_count"):
+            extra["models_count"] = int(quota["models_count"])
+        if rec.get("auth_error"):
+            return ProviderSnapshot(
+                provider=self.id,
+                account=account_label,
+                status=UNAUTHORIZED,
+                extra=extra,
+                error=str(rec["auth_error"]),
+            )
+        if quota.get("is_forbidden"):
+            reason = quota.get("forbidden_reason") or "账号被封禁或受限"
+            extra["validation_blocked"] = bool(quota.get("validation_blocked"))
+            return ProviderSnapshot(
+                provider=self.id,
+                account=account_label,
+                status=ERROR,
+                extra=extra,
+                error=f"Antigravity 拒绝访问：{reason}",
+            )
         metrics = parse_quota(quota)
+        if error_override and not metrics:
+            return ProviderSnapshot(
+                provider=self.id,
+                account=account_label,
+                status=ERROR,
+                extra=extra,
+                error=error_override,
+            )
         if not metrics:
-            return ProviderSnapshot(provider=self.id, account=account_label, status=NOT_CONFIGURED, extra=extra,
-                                    error="还没有这个账号的额度数据")
-        return ProviderSnapshot(provider=self.id, account=account_label, status=OK, metrics=metrics, extra=extra)
+            return ProviderSnapshot(
+                provider=self.id,
+                account=account_label,
+                status=NOT_CONFIGURED,
+                extra=extra,
+                error="还没有这个账号的额度数据，请点击刷新",
+            )
+        if error_override:
+            extra["refresh_error"] = error_override
+        return ProviderSnapshot(
+            provider=self.id,
+            account=account_label,
+            status=OK,
+            metrics=metrics,
+            updated_at_iso=extra["last_updated_iso"] or "",
+            extra=extra,
+        )
+
+    def refresh_account(self, email: str, *, account_label: str | None = None, force: bool = True) -> ProviderSnapshot:
+        """Fetch live quota from Google for one authorized Antigravity account."""
+        key = _norm_email(email)
+        label = account_label or key
+        with self._lock_for(key):
+            rec = self.store.get_internal(key)
+            if not rec:
+                return ProviderSnapshot(
+                    provider=self.id,
+                    account=label,
+                    status=NOT_CONFIGURED,
+                    error="该邮箱尚未授权 Antigravity",
+                )
+            quota = rec.get("quota") if isinstance(rec.get("quota"), dict) else {}
+            last = float(quota.get("last_updated") or 0)
+            age = time.time() - last
+            floor = FORCE_FLOOR_S if force else self.min_refresh_seconds
+            if quota and not rec.get("auth_error") and age < floor:
+                return self._record_to_snapshot(rec, label)
+
+            tok = rec.get("token") if isinstance(rec.get("token"), dict) else {}
+            cached_pid = tok.get("project_id")
+            existing_tier = quota.get("subscription_tier")
+            existing_raw = quota.get("raw_tier")
+
+            try:
+                access = self._ensure_access_token(key, rec, force_refresh=False)
+                try:
+                    fresh_quota, new_pid = agc.fetch_quota(
+                        access,
+                        cached_project_id=cached_pid,
+                        existing_tier=existing_tier,
+                        existing_raw_tier=existing_raw,
+                        http_call=self._http_call,
+                    )
+                except agc.AntigravityAuthError:
+                    # Access token rejected early -> force refresh once and retry.
+                    access = self._ensure_access_token(key, rec, force_refresh=True)
+                    fresh_quota, new_pid = agc.fetch_quota(
+                        access,
+                        cached_project_id=cached_pid,
+                        existing_tier=existing_tier,
+                        existing_raw_tier=existing_raw,
+                        http_call=self._http_call,
+                    )
+            except agc.AntigravityAuthError as exc:
+                self.store.upsert(key, auth_error=str(exc))
+                updated = self.store.get_internal(key) or rec
+                return self._record_to_snapshot(updated, label)
+            except agc.AntigravityConfigError as exc:
+                return self._record_to_snapshot(rec, label, error_override=str(exc))
+            except agc.AntigravityError as exc:
+                return self._record_to_snapshot(rec, label, error_override=str(exc))
+
+            self.store.upsert(
+                key,
+                token={"project_id": new_pid} if new_pid else None,
+                quota=fresh_quota,
+                clear_auth_error=True,
+            )
+            updated = self.store.get_internal(key) or rec
+            return self._record_to_snapshot(updated, label)
 
     def snapshot(self, account: str) -> ProviderSnapshot:
-        ok, reason = self.availability()
-        if not ok:
-            return ProviderSnapshot(provider=self.id, account=account, status=NOT_CONFIGURED, error=reason)
         email = (self._email_of(account) if self._email_of else None) or (account if "@" in account else None)
-        cached = self.list_accounts()
-        match = next((a for a in cached if email and str(a.get("email") or "").lower() == email.lower()), None)
-        if match is None:
+        if not email:
             return ProviderSnapshot(
-                provider=self.id, account=account, status=NOT_CONFIGURED,
-                error="该账号未在 Antigravity Tools 中登录（按邮箱匹配）" if email else "账号邮箱未知，无法匹配 Antigravity 账号",
+                provider=self.id,
+                account=account,
+                status=NOT_CONFIGURED,
+                error="账号邮箱未知，无法匹配 Antigravity 授权",
             )
-        return self.snapshot_for_cached_account(match, account)
+        rec = self.store.get_internal(email)
+        if not rec:
+            return ProviderSnapshot(
+                provider=self.id,
+                account=account,
+                status=NOT_CONFIGURED,
+                error="该账号尚未授权 Antigravity（请在账号卡片或 Antigravity 页面点击「授权」）",
+            )
+        quota = rec.get("quota") if isinstance(rec.get("quota"), dict) else {}
+        last = float(quota.get("last_updated") or 0)
+        if not quota or (not rec.get("auth_error") and time.time() - last >= self.min_refresh_seconds):
+            return self.refresh_account(email, account_label=account, force=False)
+        return self._record_to_snapshot(rec, account)
 
     def tools_settings(self) -> dict[str, Any]:
-        """Which client Antigravity Tools switches (agy / ide / classic) and its own auto-switch setting.
+        """Kept empty for API compatibility; Antigravity quota no longer depends on Antigravity Tools."""
+        return {}
 
-        Only these named, non-secret keys are kept; the rest of gui_config.json (API key, admin
-        password, proxy settings) is never returned.
-        """
-        root = self.root()
-        if not root:
-            return {}
-        acc = paths.read_json(root / "accounts.json", {}) or {}
-        gui = paths.read_json(root / "gui_config.json", {}) or {}
-        cas = gui.get("classic_auto_switch") if isinstance(gui.get("classic_auto_switch"), dict) else {}
-        target = acc.get("current_target_ide") if acc.get("current_target_ide") in ("agy", "ide", "classic") else "agy"
-        return {
-            "target": target,
-            "auto_switch": {
-                "enabled": bool(cas.get("enabled")),
-                "threshold": cas.get("threshold_percentage") if isinstance(cas.get("threshold_percentage"), (int, float)) else None,
-                "on_depleted": bool(gui.get("auto_switch_classic_depleted")),
-            },
-        }
+    def all_accounts(self, *, refresh: bool = False) -> list[dict[str, Any]]:
+        """Snapshots for every directly authorized Antigravity account."""
+        rows: list[dict[str, Any]] = []
+        for idx, item in enumerate(self.list_accounts()):
+            email = item["email"]
+            if refresh:
+                if idx > 0:
+                    time.sleep(0.25)  # gentle pacing across accounts
+                snap = self.refresh_account(email, account_label=email, force=True)
+            else:
+                rec = self.store.get_internal(email)
+                snap = (
+                    self._record_to_snapshot(rec, email)
+                    if rec
+                    else ProviderSnapshot(provider=self.id, account=email, status=NOT_CONFIGURED)
+                )
+            rows.append(snap.to_dict())
+        return rows
 
-    def all_accounts(self) -> list[dict[str, Any]]:
-        """Snapshots for every account cached by Antigravity Tools (for the benefits center)."""
-        return [self.snapshot_for_cached_account(a, a.get("email") or a["id"]).to_dict() for a in self.list_accounts()]
+
+__all__ = [
+    "AntigravityAccountStore",
+    "AntigravityProvider",
+    "STALE_AFTER_S",
+    "WINDOW_LABELS",
+    "WINDOW_ORDER",
+    "accounts_store_path",
+    "parse_quota",
+]

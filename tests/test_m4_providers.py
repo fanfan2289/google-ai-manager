@@ -46,16 +46,21 @@ def _write(path: Path, data) -> None:
 class AntigravityTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / ".antigravity_tools"
-        _write(self.root / "accounts.json", {"current_account_id": "a1", "accounts": [
-            {"id": "a1", "email": "Pro@Example.com", "name": "pro"},
-            {"id": "a2", "email": "free@example.com", "name": "free"},
-        ]})
-        _write(self.root / "accounts" / "a1.json", {"email": "pro@example.com", "token": {"access_token": "SECRET"},
-                                                    "quota": QUOTA})
-        _write(self.root / "accounts" / "a2.json", {"email": "free@example.com", "quota": {"quota_groups": []}})
+        self.home = Path(self.tmp.name)
         emails = {"main": "pro@example.com", "alt": "free@example.com", "ghost": "nobody@example.com"}
-        self.p = AntigravityProvider(email_of=emails.get, root=self.root)
+        self.p = AntigravityProvider(email_of=emails.get, home=self.home)
+        self.p.store.upsert(
+            "Pro@Example.com",
+            name="pro",
+            token={"access_token": "SECRET", "refresh_token": "REFRESH_SECRET", "expiry_ts": int(time.time()) + 3600},
+            quota={**QUOTA, "last_updated": time.time()},
+        )
+        self.p.store.upsert(
+            "free@example.com",
+            name="free",
+            token={"access_token": "SECRET2", "refresh_token": "REFRESH_SECRET2", "expiry_ts": int(time.time()) + 3600},
+            quota={"last_updated": time.time(), "quota_groups": []},
+        )
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -69,41 +74,27 @@ class AntigravityTests(unittest.TestCase):
 
     def test_snapshot_matches_by_email_case_insensitively_and_never_leaks_token(self) -> None:
         snap = self.p.snapshot("main")
-        self.assertEqual((snap.status, snap.extra["tier"], snap.extra["current_in_tools"]), (OK, "PRO", True))
+        self.assertEqual((snap.status, snap.extra["tier"], snap.extra["source"]), (OK, "PRO", "direct"))
         self.assertFalse(snap.extra["stale"])
-        self.assertNotIn("SECRET", json.dumps(snap.to_dict()))
+        dumped = json.dumps(snap.to_dict())
+        self.assertNotIn("SECRET", dumped)
+        self.assertNotIn("REFRESH_SECRET", dumped)
 
     def test_unmatched_and_empty_accounts(self) -> None:
         self.assertEqual(self.p.snapshot("ghost").status, NOT_CONFIGURED)
         self.assertEqual(self.p.snapshot("alt").status, NOT_CONFIGURED)
         self.assertEqual(len(self.p.all_accounts()), 2)
 
-    def test_classic_target_uses_its_own_current_pointer(self) -> None:
-        _write(self.root / "accounts.json", {"current_account_id": "a1", "current_classic_account_id": "a2",
-                                             "current_target_ide": "classic", "accounts": [
-            {"id": "a1", "email": "pro@example.com"}, {"id": "a2", "email": "free@example.com"}]})
-        cur = {a["id"]: a["current"] for a in self.p.list_accounts()}
-        self.assertEqual(cur, {"a1": False, "a2": True})
-
-    def test_tools_settings_keeps_only_named_keys(self) -> None:
-        _write(self.root / "gui_config.json", {"proxy": {"api_key": "SECRET", "admin_password": "SECRET"},
-                                               "classic_auto_switch": {"enabled": True, "threshold_percentage": 10,
-                                                                       "monitored_models": ["x"]},
-                                               "auto_switch_classic_depleted": False})
-        _write(self.root / "accounts.json", {"current_target_ide": "classic", "accounts": []})
-        s = self.p.tools_settings()
-        self.assertEqual(s, {"target": "classic", "auto_switch": {"enabled": True, "threshold": 10, "on_depleted": False}})
-        self.assertNotIn("SECRET", json.dumps(s))
-        _write(self.root / "accounts.json", {"current_target_ide": "rm -rf", "accounts": []})
-        self.assertEqual(self.p.tools_settings()["target"], "agy")
-
-    def test_unavailable_without_cache(self) -> None:
-        p = AntigravityProvider(root=Path(self.tmp.name) / "missing")
+    def test_unavailable_without_config_or_accounts(self) -> None:
+        p = AntigravityProvider(home=Path(self.tmp.name) / "empty")
         self.assertFalse(p.availability()[0])
         self.assertEqual(p.snapshot("x").status, NOT_CONFIGURED)
 
     def test_forbidden_is_error(self) -> None:
-        _write(self.root / "accounts" / "a1.json", {"quota": {**QUOTA, "is_forbidden": True, "forbidden_reason": "banned"}})
+        self.p.store.upsert(
+            "pro@example.com",
+            quota={**QUOTA, "last_updated": time.time(), "is_forbidden": True, "forbidden_reason": "banned"},
+        )
         snap = self.p.snapshot("main")
         self.assertEqual(snap.status, "error")
         self.assertIn("banned", snap.error)
