@@ -596,6 +596,17 @@ def _extract_model_quota_fraction(quota_info: Any) -> tuple[float | None, str]:
     return None, ""
 
 
+def _window_for_reset(reset: str, now: float | None = None) -> str:
+    """Model-level quotaInfo has no window name: a reset more than 6 hours away is the weekly window
+    (free tier only has that one), anything sooner is the 5-hour window."""
+    try:
+        from datetime import datetime
+        ts = datetime.fromisoformat(str(reset).strip().replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return "5h"
+    return "weekly" if ts - (time.time() if now is None else now) > 6 * 3600 else "5h"
+
+
 def fetch_available_models(
     access_token: str,
     project_id: str | None = None,
@@ -708,22 +719,24 @@ def _parse_available_models(data: dict[str, Any]) -> dict[str, Any]:
     has_3p = any(n.startswith(("claude", "gpt")) for n in active_names)
     fallback_groups: list[dict[str, Any]] = []
     if gem_min is not None:
+        win = _window_for_reset(gem_min[1])
         fallback_groups.append({
             "display_name": "Gemini Models",
             "buckets": [{
-                "bucket_id": "gemini-5h",
-                "window": "5h",
+                "bucket_id": f"gemini-{win}",
+                "window": win,
                 "remaining_fraction": gem_min[0],
                 "reset_time": gem_min[1],
                 "disabled": gem_min[0] <= 0.0,
             }],
         })
     if has_3p and tp_min is not None:
+        win = _window_for_reset(tp_min[1])
         fallback_groups.append({
             "display_name": "Claude and GPT models",
             "buckets": [{
-                "bucket_id": "3p-5h",
-                "window": "5h",
+                "bucket_id": f"3p-{win}",
+                "window": win,
                 "remaining_fraction": tp_min[0],
                 "reset_time": tp_min[1],
                 "disabled": tp_min[0] <= 0.0,

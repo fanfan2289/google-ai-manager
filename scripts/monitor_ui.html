@@ -981,6 +981,7 @@
   .colab-head { display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
   .colab-head.show { display: flex; }
   .colab-head .subtabs { margin-bottom: 0; }
+  .colab-head-actions { display: flex; align-items: center; gap: 8px; }
   .subtabs button { position: relative; border: none; background: none; color: var(--text-muted); font: inherit; font-size: 14px;
                     padding: 8px 16px; border-radius: 999px; cursor: pointer; }
   .subtabs button:hover { color: var(--text); }
@@ -1050,6 +1051,8 @@
   .ov-meter b.warn { color: var(--text-amber); }
   .ov-meter b.crit { color: var(--text-crimson); }
   .ov-line { font-size: 12px; color: var(--text-muted); }
+  .ov-acct { display: flex; min-width: 0; }
+  .ov-acct .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ov-foot { font-size: 12px; color: var(--text-dim); margin-top: auto; }
   .ov-bars { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--text-muted); }
   .ov-bars b { font-family: var(--mono); color: var(--text-strong); font-weight: 600; text-align: right; }
@@ -1336,16 +1339,30 @@
   .mx-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
   .mx-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .mx-pills .pill { padding: 0 8px; font-size: 12px; }
-  .mx-pair { display: flex; gap: 16px; }
   .mx-cell { min-width: 88px; }
   .mx-top { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
   .mx-top b { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text-strong); }
   .mx-top span { font-size: 12px; color: var(--text-muted); }
   .mx-bar { height: 4px; margin-top: 8px; }
   .mx-dim { font-size: 12px; color: var(--text-muted); }
-  .mx-wk { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-family: var(--mono); }
-  .mx-wk.warn { color: var(--text-amber); }
-  .mx-wk.crit { color: var(--text-crimson); }
+  /* Antigravity quota: per model group a label, then the 5H and weekly windows side by side (number + bar) */
+  .agw { display: flex; gap: 12px; }
+  .agw-card { flex-direction: column; margin-top: 4px; }
+  .agw-mx { gap: 24px; }
+  .agw-grp { min-width: 0; }
+  .agw-name { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; white-space: nowrap; }
+  .agw-row { display: flex; gap: 12px; }
+  .agw-win { flex: 1; min-width: 0; }
+  .agw-mx .agw-grp { flex: none; }
+  .agw-mx .agw-win { flex: 0 0 80px; min-width: 80px; }
+  .agw-top { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+  .agw-top span { font-size: 12px; color: var(--text-muted); }
+  .agw-top b { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text-strong); }
+  .agw-card .agw-top b { font-size: 18px; }
+  .agw-top b.warn { color: var(--text-amber); }
+  .agw-top b.crit { color: var(--text-crimson); }
+  .agw-top b.todo { font-family: var(--sans); font-size: 12px; color: var(--text-amber); }
+  .agw-bar { height: 4px; margin-top: 4px; }
 
   /* Antigravity module */
   .ag-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
@@ -1482,7 +1499,10 @@
           <button data-sub="dashboard" onclick="switchView('dashboard')">抢卡与锁卡</button>
           <button data-sub="stats" onclick="switchView('stats')">探测统计</button>
         </div>
-        <button class="btn btn-danger btn-sm" onclick="emergencyStopAll()" title="一键强杀全部 GPU：关闭占卡账号与当前账号下的全部 Colab 实例（含孤儿实例）">一键强杀</button>
+        <div class="colab-head-actions">
+          <button class="btn btn-sm" onclick="openAddAccount()" title="用 Google 登录 Colab 添加一个账号（和账号管理里的「添加账号」相同）">添加账号</button>
+          <button class="btn btn-danger btn-sm" onclick="emergencyStopAll()" title="一键强杀全部 GPU：关闭占卡账号与当前账号下的全部 Colab 实例（含孤儿实例）">一键强杀</button>
+        </div>
       </div>
       <!-- Critical Alert -->
       <div id="checkBanner" class="info-banner">
@@ -2744,15 +2764,18 @@ function renderOverview() {
   const agOk = ags.filter(x => x.r.status === "ok");
   let agCard;
   if (agOk.length) {
-    // Lead with the account that has the highest Gemini remaining fraction.
+    // Show the account Antigravity is signed in to; otherwise the PRO account with the most Gemini left.
+    // (Free accounts only get a weekly Gemini window, which reads 100% while unused, so they never lead.)
     const avail = agOk.filter(x => Math.max(x.e.gem?.pct ?? 0, x.e.cla?.pct ?? 0) > 5).length;
-    const cur = agOk.slice().sort((a, b) => (b.e.gem?.pct ?? -1) - (a.e.gem?.pct ?? -1))[0];
-    const w = agWin(cur.r).gem || {};
-    const h5 = w.h5 || w.wk, wk = w.h5 ? w.wk : null;
-    agCard = ovCard("antigravity", "orbit", "Antigravity", `<span class="pill" title="当前展示账号：${escHtml(agLabel(cur.r))}">${escHtml(agLabel(cur.r))}</span>`,
-      h5 ? `<div class="ov-big">${fmtPct(h5.pct)}<span>Gemini ${w.h5 ? "5H" : "周"}</span></div>${ovMeter(h5.pct / 100)}` : ovMsg("没有 Gemini 额度"),
-      [`${wk ? `周 ${fmtPct(wk.pct)} · ` : ""}${avail} / ${ags.length} 个账号有余量`],
-      `直连获取的 5 小时 / 每周额度${h5?.reset ? " · 5 小时窗口 " + fmtCountdown(h5.reset) + " 后重置" : ""}`);
+    const isPro = x => String(x.r.extra?.tier || "").toUpperCase() !== "FREE";
+    const best = list => list.slice().sort((a, b) => (b.e.gem?.pct ?? -1) - (a.e.gem?.pct ?? -1))[0];
+    const cur = agOk.find(x => agIsCurrent(x.r, "classic")) || best(agOk.filter(isPro)) || best(agOk);
+    const grid = agQuota(cur.r, "agw-card");
+    // The account chip sits on its own line under the title: inside the header it was cut to "fan…".
+    agCard = ovCard("antigravity", "orbit", "Antigravity", "",
+      `<div class="ov-acct"><span class="pill" title="当前展示账号">${escHtml(agLabel(cur.r))}</span></div>${grid || ovMsg("没有额度数据")}`,
+      [`${avail} / ${ags.length} 个账号有余量`],
+      "直连获取的 5 小时 / 每周额度");
   } else {
     const emptyMsg = agAccounts && agAccounts.length ? "还没有额度数据" : "未授权账号";
     agCard = ovCard("antigravity", "orbit", "Antigravity", "", ovMsg(emptyMsg),
@@ -2832,6 +2855,29 @@ function agEffective(snap) {
   return out;
 }
 
+// Antigravity quota block shared by the overview card and the per-account table: per model group the
+// 5-hour and weekly windows at equal weight. A weekly window Google withholds until the account is
+// verified shows "需验证" instead of silently disappearing.
+function agQuota(r, mod) {
+  const w = agWin(r);
+  const blocked = Boolean(r?.extra?.summary_blocked);
+  const win = (cap, full, x) => {
+    const cls = remCls(x.pct);
+    const tip = `${full} ${fmtPct(x.pct)}${x.reset ? "（" + fmtCountdown(x.reset) + " 后重置）" : ""}`;
+    return `<div class="agw-win" title="${escHtml(tip)}"><div class="agw-top"><span>${cap}</span><b class="${cls}">${fmtPct(x.pct)}</b></div>
+      <div class="meter agw-bar"><i class="${cls}" style="width:${Math.max(0, Math.min(100, x.pct)).toFixed(1)}%"></i></div></div>`;
+  };
+  const grp = (k, nm) => {
+    const g = w[k];
+    if (!g) return "";
+    const wk = g.wk ? win("周", `${nm} 每周`, g.wk)
+      : blocked ? `<div class="agw-win" title="每周额度要等这个账号完成 Google 验证后才能读取"><div class="agw-top"><span>周</span><b class="todo">需验证</b></div></div>` : "";
+    return `<div class="agw-grp"><div class="agw-name">${nm}</div><div class="agw-row">${g.h5 ? win("5H", `${nm} 5 小时`, g.h5) : ""}${wk}</div></div>`;
+  };
+  const body = grp("gem", "Gemini") + grp("cla", "Claude / GPT");
+  return body ? `<div class="agw ${mod}">${body}</div>` : "";
+}
+
 function agLabel(r) {
   const email = r?.extra?.email || r?.account || "";
   return r?.hub_name || email.split("@")[0] || "-";
@@ -2850,7 +2896,10 @@ function agState(r) {
   if (r.status === "not_configured") return { kind: "nodata", cls: "", text: "待刷新", tip: r.error };
   return { kind: "error", cls: "crimson", text: "读取失败", tip: r.error };
 }
-const agStatePill = st => `<span class="pill ${st.cls}"${st.tip ? ` title="${escHtml(st.tip)}"` : ""}>${st.text}</span>`;
+// Subscription badge (FREE / PRO / ULTRA ...), read from the account's Antigravity authorization;
+// paid tiers are filled in the accent colour. Same badge on the overview, accounts and Antigravity pages.
+const tierPill = tier => (tier ? `<span class="pill${/pro|ultra|plus/i.test(tier) ? " tier-pro" : ""}" title="订阅等级（读取自 Antigravity 授权）">${escHtml(tier)}</span>` : "");
+const agStatePill = st =>`<span class="pill ${st.cls}"${st.tip ? ` title="${escHtml(st.tip)}"` : ""}>${st.text}</span>`;
 const agFind = email => (agAccounts || []).find(x => String(x.extra?.email || x.account || "").toLowerCase() === String(email || "").toLowerCase());
 
 // VALIDATION_REQUIRED: only the account owner can clear it, in a browser; re-login does not help.
@@ -2898,25 +2947,14 @@ function renderOverviewMatrix() {
       const st = agState(r);
       return st.kind === "verify" ? `<span class="mx-warn" title="${escHtml(st.tip || "")}">${st.text}</span>` : mxDim(st.kind === "nodata" ? "未缓存" : st.text);
     }
-    // Each model group: the 5-hour window as the main number + bar, the weekly window underneath.
-    const w = agWin(r);
-    const one = (k, nm) => {
-      const g = w[k];
-      if (!g) return "";
-      const h5 = g.h5, wk = g.wk;
-      const main = h5 || wk;
-      const tip = [h5 ? `5 小时 ${fmtPct(h5.pct)}${h5.reset ? "（" + fmtCountdown(h5.reset) + " 后重置）" : ""}` : "",
-                   wk ? `每周 ${fmtPct(wk.pct)}${wk.reset ? "（" + fmtCountdown(wk.reset) + " 后重置）" : ""}` : ""].filter(Boolean).join("；");
-      return `<div>${mxCell(fmtPct(main.pct), `${nm} ${h5 ? "5H" : "周"}`, main.pct, remCls(main.pct), `${nm}：${tip}`)}
-        ${h5 && wk ? `<div class="mx-wk ${remCls(wk.pct)}">周 ${fmtPct(wk.pct)}</div>` : ""}</div>`;
-    };
-    return `<div class="mx-pair">${one("gem", "Gemini")}${one("cla", "Claude / GPT")}</div>`;
+    return agQuota(r, "agw-mx") || mxDim("没有额度数据");
   };
   const row = name => {
     const s = accts[name] || {};
     const meta = rowsMeta.find(r => r.name === name) || {};
     const ag = agByHub[name];
     const pills = [];
+    if (ag?.extra?.tier) pills.push(tierPill(ag.extra.tier));
     if (acctData && (acctData.pinned || acctData.cli_active) === name) pills.push(`<span class="pill">Colab 抢卡</span>`);
     if (ag && agIsCurrent(ag, "classic")) pills.push(`<span class="pill">Antigravity 在用</span>`);
     const bal = metricOf(s.colab, "ccu_balance"), vms = metricOf(s.colab, "active_vms");
@@ -2937,9 +2975,14 @@ function renderOverviewMatrix() {
     return `<tr><td><div class="mx-name">${escHtml(meta.meta?.label || name)}</div><div class="mx-sub">${escHtml(meta.email || "")}</div>${pills.length ? `<div class="mx-pills">${pills.join("")}</div>` : ""}</td>
       <td>${agCell(ag)}</td><td>${colab}</td><td>${flow}</td><td>${gcp}</td><td>${drive}</td></tr>`;
   };
-  const agRow = r => `<tr><td><div class="mx-name">${escHtml(agLabel(r))}</div><div class="mx-sub">${escHtml(r.extra?.email || "")}</div>
-      <div class="mx-pills"><span class="pill">仅 Antigravity</span>${agIsCurrent(r, "classic") ? `<span class="pill">Antigravity 在用</span>` : ""}</div></td>
-      <td>${agCell(r)}</td><td colspan="4">${mxDim("不在账号管理中")}</td></tr>`;
+  // Antigravity-only accounts: a free account simply has no Colab / Flow / credits allowance (its free
+  // Drive space is not read, so it is not claimed as missing); a paid one has them but is not read here.
+  const agRow = r => {
+    const free = String(r.extra?.tier || "").toUpperCase() === "FREE";
+    return `<tr><td><div class="mx-name">${escHtml(agLabel(r))}</div><div class="mx-sub">${escHtml(r.extra?.email || "")}</div>
+      <div class="mx-pills">${tierPill(r.extra?.tier)}${free ? "" : `<span class="pill">仅 Antigravity</span>`}${agIsCurrent(r, "classic") ? `<span class="pill">Antigravity 在用</span>` : ""}</div></td>
+      <td>${agCell(r)}</td><td colspan="4">${mxDim(free ? "免费账号，没有 Colab / Flow / 赠金额度" : "未加入账号管理，这几项没有读取")}</td></tr>`;
+  };
   box.innerHTML = `<div class="table-wrap"><table class="mx-table">
     <tr><th>账号</th><th>Antigravity</th><th>Colab</th><th>Flow 积分</th><th>Cloud 赠金</th><th>云盘</th></tr>
     ${names.map(row).join("")}${agOnly.map(agRow).join("")}</table></div>`;
@@ -3784,8 +3827,9 @@ function renderAccountCard(r) {
   const stor = metricOf(snaps.google_storage, "storage_total");
   const colabErr = snaps.colab && snaps.colab.status !== "ok" ? (snaps.colab.error || snaps.colab.status) : "";
   const b = [];
-  if (cur) b.push(`<span class="pill blue" title="Colab 探测、抢卡使用的账号；在 Colab 页面右上角切换">Colab 抢卡账号</span>`);
   const agRow = (agAccounts || []).find(x => x.hub_name === r.name);
+  if (agRow?.extra?.tier) b.push(tierPill(agRow.extra.tier));
+  if (cur) b.push(`<span class="pill blue" title="Colab 探测、抢卡使用的账号；在 Colab 页面右上角切换">Colab 抢卡账号</span>`);
   if (agRow && agIsCurrent(agRow, "classic")) b.push(`<span class="pill blue" title="Antigravity 桌面版当前登录的就是这个账号">Antigravity 桌面版在用</span>`);
   if (r.cli_active) b.push(`<span class="pill" title="colab 命令行的全局默认账号">CLI 默认</span>`);
   if (acctData.hold_account === r.name) b.push(`<span class="pill amber">占卡中</span>`);
@@ -3841,7 +3885,7 @@ function agServiceRow(agRow, email) {
 // An e-mail authorised only on the Antigravity page (not in the accounts hub): shown, not merged.
 function renderAgOnlyCard(a) {
   const email = a.extra?.email || a.account || "";
-  const b = [`<span class="pill" title="只在 Antigravity 页授权过，没有加入账号管理">仅 Antigravity</span>`];
+  const b = [tierPill(a.extra?.tier), `<span class="pill" title="只在 Antigravity 页授权过，没有加入账号管理">仅 Antigravity</span>`].filter(Boolean);
   if (agIsCurrent(a, "classic")) b.push(`<span class="pill blue">Antigravity 桌面版在用</span>`);
   return `<div class="acct-card">
     <div class="acct-card-head">
@@ -4658,8 +4702,8 @@ function renderAntigravity() {
     if (onIde) pills.push(`<span class="pill blue">桌面版在用</span>`);
     if (onCli) pills.push(`<span class="pill blue">CLI 在用</span>`);
     if (best && r === best && rows.length > 1) pills.push(`<span class="pill emerald">余量最高</span>`);
-    if (ex.tier) pills.push(`<span class="pill ${/pro|ultra/i.test(ex.tier) ? "tier-pro" : ""}">${escHtml(ex.tier)}</span>`);
-    pills.push(r.hub_name ? `<span class="pill" title="账号管理中的「${escHtml(r.hub_name)}」">已在账号管理</span>` : `<span class="pill">独立账号</span>`);
+    if (ex.tier) pills.push(tierPill(ex.tier));
+    pills.push(r.hub_name ? `<span class="pill" title="账号管理中的「${escHtml(r.hub_name)}」">已在账号管理</span>` : `<span class="pill" title="只在 Antigravity 页授权过，没有加入账号管理">仅 Antigravity</span>`);
     const st = agState(r);
     if (st.kind !== "ok") pills.push(agStatePill(st));
     else if (ex.stale) pills.push(`<span class="pill amber">数据较旧</span>`);

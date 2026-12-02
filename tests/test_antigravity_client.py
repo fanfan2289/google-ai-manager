@@ -283,6 +283,14 @@ class TierAndQuotaApiTests(unittest.TestCase):
         self.assertFalse(q["validation_blocked"])
         self.assertEqual(q["quota_groups"], [])
 
+    def test_model_level_window_follows_reset_time(self) -> None:
+        now = 1_800_000_000.0  # fixed clock
+        iso = lambda dt: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + dt))
+        self.assertEqual(agc._window_for_reset(iso(3 * 3600), now), "5h")
+        self.assertEqual(agc._window_for_reset(iso(7 * 86400), now), "weekly")  # free tier: weekly only
+        self.assertEqual(agc._window_for_reset(iso(-60), now), "5h")
+        self.assertEqual(agc._window_for_reset("", now), "5h")
+
     def test_extract_validation_url_only_trusts_google_https(self) -> None:
         body = json.dumps({"error": {"code": 403, "message": "VALIDATION_REQUIRED", "details": [
             {"metadata": {"validation_url": "https://accounts.google.com/signin/continue?x=1"}}]}})
