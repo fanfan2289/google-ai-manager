@@ -180,6 +180,20 @@ class HubTests(unittest.TestCase):
         self.assertEqual(snap["status"], OK)
         self.assertEqual(snap["metrics"][0]["remaining"], 1)
 
+    def test_snapshot_accounts_fans_out_in_parallel(self) -> None:
+        barrier = threading.Barrier(3, timeout=3.0)
+
+        class _BarrierProvider(_FakeProvider):
+            def snapshot(self, account: str) -> ProviderSnapshot:
+                barrier.wait()
+                return super().snapshot(account)
+
+        hub = ProviderHub(max_workers=6)
+        hub.register(_BarrierProvider())
+        res = hub.snapshot_accounts(["a1", "a2", "a3"], ["fake"], force=True)
+        self.assertEqual(list(res.keys()), ["a1", "a2", "a3"])
+        self.assertTrue(all(res[k]["fake"]["status"] == OK for k in ("a1", "a2", "a3")))
+
 
 if __name__ == "__main__":
     unittest.main()

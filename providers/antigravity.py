@@ -16,7 +16,9 @@ weekly bucket with `remaining_fraction` + `reset_time`. A missing fraction means
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
+import os
 import threading
 import time
 from pathlib import Path
@@ -30,6 +32,20 @@ WINDOW_LABELS = {"5h": "5 小时", "weekly": "每周", "daily": "每日"}
 WINDOW_ORDER = {"5h": 0, "daily": 1, "weekly": 2}
 STALE_AFTER_S = 6 * 3600
 FORCE_FLOOR_S = 15
+VALIDATION_COOLDOWN_S = 600
+DEFAULT_BATCH_CONCURRENCY = 5
+MAX_BATCH_CONCURRENCY = 20
+BATCH_PACING_S = 0.2
+
+
+def resolve_batch_concurrency(concurrency: int | None = None) -> int:
+    """Clamp batch refresh worker count to 1..20 (default 5; override with GAM_ANTIGRAVITY_CONCURRENCY)."""
+    raw: Any = concurrency if concurrency is not None else os.environ.get("GAM_ANTIGRAVITY_CONCURRENCY")
+    try:
+        n = int(raw) if raw not in (None, "") else DEFAULT_BATCH_CONCURRENCY
+    except (TypeError, ValueError):
+        n = DEFAULT_BATCH_CONCURRENCY
+    return max(1, min(MAX_BATCH_CONCURRENCY, n))
 
 
 def _iso_from_unix(ts: Any) -> str | None:
@@ -382,7 +398,23 @@ class AntigravityProvider(QuotaProvider):
             extra=extra,
         )
 
-    def refresh_account(self, email: str, *, account_label: str | None = None, force: bool = True) -> ProviderSnapshot:
+    def _in_validation_cooldown(self, quota: dict[str, Any], *, now: float | None = None) -> bool:
+        if not quota.get("validation_blocked"):
+            return False
+        until = quota.get("validation_blocked_until")
+        if not isinstance(until, (int, float)):
+            return False
+        return float(until) > (time.time() if now is None else now)
+
+    def refresh_account(
+        self,
+        email: str,
+        *,
+        account_label: str | None = None,
+        force: bool = True,
+        bypass_cooldown: bool = True,
+        min_age_seconds: float | None = None,
+    ) -> ProviderSnapshot:
         """Fetch live quota from Google for one authorized Antigravity account."""
         key = _norm_email(email)
         label = account_label or key
@@ -396,10 +428,15 @@ class AntigravityProvider(QuotaProvider):
                     error="该邮箱尚未授权 Antigravity",
                 )
             quota = rec.get("quota") if isinstance(rec.get("quota"), dict) else {}
+            now = time.time()
             last = float(quota.get("last_updated") or 0)
-            age = time.time() - last
-            floor = FORCE_FLOOR_S if force else self.min_refresh_seconds
+            age = now - last
+            floor = float(min_age_seconds) if min_age_seconds is not None else float(
+                FORCE_FLOOR_S if force else self.min_refresh_seconds
+            )
             if quota and not rec.get("auth_error") and age < floor:
+                return self._record_to_snapshot(rec, label)
+            if not bypass_cooldown and quota and not rec.get("auth_error") and self._in_validation_cooldown(quota, now=now):
                 return self._record_to_snapshot(rec, label)
 
             tok = rec.get("token") if isinstance(rec.get("token"), dict) else {}
@@ -436,6 +473,8 @@ class AntigravityProvider(QuotaProvider):
             except agc.AntigravityError as exc:
                 return self._record_to_snapshot(rec, label, error_override=str(exc))
 
+            if fresh_quota.get("validation_blocked"):
+                fresh_quota = {**fresh_quota, "validation_blocked_until": int(time.time()) + VALIDATION_COOLDOWN_S}
             self.store.upsert(
                 key,
                 token={"project_id": new_pid} if new_pid else None,
@@ -464,40 +503,83 @@ class AntigravityProvider(QuotaProvider):
             )
         quota = rec.get("quota") if isinstance(rec.get("quota"), dict) else {}
         last = float(quota.get("last_updated") or 0)
-        if not quota or (not rec.get("auth_error") and time.time() - last >= self.min_refresh_seconds):
-            return self.refresh_account(email, account_label=account, force=False)
+        if not quota or (
+            not rec.get("auth_error")
+            and time.time() - last >= self.min_refresh_seconds
+            and not self._in_validation_cooldown(quota)
+        ):
+            return self.refresh_account(email, account_label=account, force=False, bypass_cooldown=False)
         return self._record_to_snapshot(rec, account)
 
     def tools_settings(self) -> dict[str, Any]:
         """Kept empty for API compatibility; Antigravity quota no longer depends on Antigravity Tools."""
         return {}
 
-    def all_accounts(self, *, refresh: bool = False) -> list[dict[str, Any]]:
-        """Snapshots for every directly authorized Antigravity account."""
-        rows: list[dict[str, Any]] = []
-        for idx, item in enumerate(self.list_accounts()):
-            email = item["email"]
-            if refresh:
-                if idx > 0:
-                    time.sleep(0.25)  # gentle pacing across accounts
-                snap = self.refresh_account(email, account_label=email, force=True)
-            else:
+    def all_accounts(
+        self,
+        *,
+        refresh: bool = False,
+        concurrency: int | None = None,
+        min_age_seconds: float | None = None,
+        pacing_seconds: float = BATCH_PACING_S,
+    ) -> list[dict[str, Any]]:
+        """Snapshots for every directly authorized Antigravity account.
+
+        When `refresh=True`, refreshes accounts concurrently (default 5 workers, clamped 1..20),
+        skips accounts currently in validation cooldown, and gently paces consecutive tasks on
+        the same worker by `pacing_seconds`.
+        """
+        items = self.list_accounts()
+        if not items:
+            return []
+        if not refresh:
+            rows: list[dict[str, Any]] = []
+            for item in items:
+                email = item["email"]
                 rec = self.store.get_internal(email)
                 snap = (
                     self._record_to_snapshot(rec, email)
                     if rec
                     else ProviderSnapshot(provider=self.id, account=email, status=NOT_CONFIGURED)
                 )
-            rows.append(snap.to_dict())
-        return rows
+                rows.append(snap.to_dict())
+            return rows
+
+        workers = min(resolve_batch_concurrency(concurrency), len(items))
+        worker_state = threading.local()
+
+        def _refresh_one(email: str) -> dict[str, Any]:
+            if getattr(worker_state, "used", False) and pacing_seconds > 0:
+                time.sleep(pacing_seconds)
+            worker_state.used = True
+            snap = self.refresh_account(
+                email,
+                account_label=email,
+                force=True,
+                bypass_cooldown=False,
+                min_age_seconds=min_age_seconds,
+            )
+            return snap.to_dict()
+
+        if workers <= 1:
+            return [_refresh_one(item["email"]) for item in items]
+
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="ag-batch") as pool:
+            futures = [pool.submit(_refresh_one, item["email"]) for item in items]
+            return [fut.result() for fut in futures]
 
 
 __all__ = [
     "AntigravityAccountStore",
     "AntigravityProvider",
+    "BATCH_PACING_S",
+    "DEFAULT_BATCH_CONCURRENCY",
+    "MAX_BATCH_CONCURRENCY",
     "STALE_AFTER_S",
+    "VALIDATION_COOLDOWN_S",
     "WINDOW_LABELS",
     "WINDOW_ORDER",
     "accounts_store_path",
     "parse_quota",
+    "resolve_batch_concurrency",
 ]

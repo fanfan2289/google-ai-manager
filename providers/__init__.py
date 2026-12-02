@@ -27,7 +27,7 @@ PLANNED_PROVIDERS: list[dict[str, Any]] = [
 
 
 class ProviderHub:
-    def __init__(self, ttl_seconds: int = 120, max_workers: int = 4) -> None:
+    def __init__(self, ttl_seconds: int = 120, max_workers: int = 10) -> None:
         self.ttl_seconds = ttl_seconds
         self._providers: dict[str, QuotaProvider] = {}
         self._cache: dict[tuple[str, str], tuple[float, ProviderSnapshot]] = {}
@@ -97,6 +97,25 @@ class ProviderHub:
         ids = provider_ids or self.ids()
         futures = {pid: self._pool.submit(self.snapshot, pid, account, force=force) for pid in ids}
         return {pid: fut.result().to_dict() for pid, fut in futures.items()}
+
+    def snapshot_accounts(
+        self,
+        accounts: list[str],
+        provider_ids: list[str] | None = None,
+        *,
+        force: bool = False,
+    ) -> dict[str, dict[str, dict[str, Any]]]:
+        """Fan out all `(account, provider)` refreshes concurrently, preserving account order."""
+        ids = provider_ids or self.ids()
+        futures = {
+            (acct, pid): self._pool.submit(self.snapshot, pid, acct, force=force)
+            for acct in accounts
+            for pid in ids
+        }
+        return {
+            acct: {pid: futures[(acct, pid)].result().to_dict() for pid in ids}
+            for acct in accounts
+        }
 
     def put(self, snap: ProviderSnapshot) -> None:
         """Seed the cache with a snapshot produced elsewhere (e.g. the monitor engine)."""

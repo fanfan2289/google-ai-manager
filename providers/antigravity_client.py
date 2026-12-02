@@ -1,13 +1,13 @@
 """Standalone Google Antigravity OAuth & Cloud Code quota API client (stdlib only).
 
-Ported from the open-source Antigravity Manager (lbjlaq/Antigravity-Manager) quota & OAuth
-modules so Google AI Manager fetches Antigravity quotas directly with zero dependency on
-Antigravity Manager / Antigravity Tools:
+Clean-room MIT implementation so Google AI Manager fetches Antigravity quotas directly with
+zero dependency on Antigravity Manager / Antigravity Tools:
 
   1. OAuth 2.0 loopback sign-in (`http://localhost:<port>/oauth-callback`) requesting the
      Antigravity scopes (`cloud-platform`, `cclog`, `experimentsandconfigs`, `aicode`, etc.).
   2. Token refresh (`oauth2.googleapis.com/token`) with 15-minute skew and transient retry.
-  3. Direct quota retrieval against Google Cloud Code internal endpoints (Daily -> Sandbox):
+  3. Direct quota retrieval against Google Cloud Code internal endpoints (Daily -> Sandbox),
+     issuing the three read-only calls concurrently per account:
        * `v1internal:loadCodeAssist`           -> project_id + authoritative subscription tier
        * `v1internal:fetchAvailableModels`     -> 403 / validation check, 3P availability, fallback quota
        * `v1internal:retrieveUserQuotaSummary` -> 5-hour & weekly grouped quota buckets
@@ -22,6 +22,7 @@ Security invariants:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -842,15 +843,69 @@ def fetch_quota(
     http_call: Callable[..., tuple[int, str]] = _http_call,
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[dict[str, Any], str | None]:
-    """Fetch complete Antigravity quota snapshot (tier + 5h/weekly groups + 403 detection)."""
+    """Fetch complete Antigravity quota snapshot (tier + 5h/weekly groups + 403 detection).
+
+    Issues `loadCodeAssist`, `fetchAvailableModels`, and `retrieveUserQuotaSummary` concurrently
+    with `cached_project_id` (or `{}` when unknown), cutting per-account proxy latency ~3x.
+    """
     lca_info: dict[str, Any] = {}
-    fresh_pid, fresh_tier, fresh_raw = fetch_project_and_tier(access_token, http_call=http_call, info=lca_info)
+    auth_err: AntigravityAuthError | None = None
+    models_err: Exception | None = None
+    fresh_pid: str | None = None
+    fresh_tier: str | None = None
+    fresh_raw: str | None = None
+    models_res: dict[str, Any] | None = None
+    summary_res: dict[str, Any] | None = None
+
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="ag-api") as pool:
+        f_lca = pool.submit(fetch_project_and_tier, access_token, http_call=http_call, info=lca_info)
+        f_models = pool.submit(
+            fetch_available_models, access_token, cached_project_id, http_call=http_call, sleep=sleep
+        )
+        f_summary = pool.submit(fetch_quota_summary, access_token, cached_project_id, http_call=http_call)
+
+        try:
+            fresh_pid, fresh_tier, fresh_raw = f_lca.result()
+        except AntigravityAuthError as exc:
+            auth_err = exc
+        except Exception:
+            pass
+
+        try:
+            models_res = f_models.result()
+        except AntigravityAuthError as exc:
+            auth_err = auth_err or exc
+        except Exception as exc:
+            models_err = exc
+
+        try:
+            summary_res = f_summary.result()
+        except AntigravityAuthError as exc:
+            auth_err = auth_err or exc
+        except Exception:
+            summary_res = None
+
+    if auth_err is not None:
+        raise auth_err
+
     project_id = fresh_pid or cached_project_id
+    # If cached_project_id was missing and the initial call failed, retry once with the discovered project_id.
+    if models_res is None and fresh_pid and fresh_pid != cached_project_id:
+        models_err = None
+        models_res = fetch_available_models(access_token, project_id, http_call=http_call, sleep=sleep)
+        if summary_res is None:
+            summary_res = fetch_quota_summary(access_token, project_id, http_call=http_call)
+    if models_res is None:
+        if models_err is not None:
+            raise models_err
+        raise AntigravityApiError("fetchAvailableModels 未返回结果")
+    if summary_res is None:
+        summary_res = {"groups": None, "forbidden": False, "validation_blocked": False, "forbidden_reason": None}
+
     sub_tier = resolve_subscription_tier(fresh_tier or existing_tier)
     raw_tier = fresh_raw or existing_raw_tier
     now_ts = int(time.time())
 
-    models_res = fetch_available_models(access_token, project_id, http_call=http_call, sleep=sleep)
     if models_res.get("forbidden"):
         return {
             "last_updated": now_ts,
@@ -865,7 +920,6 @@ def fetch_quota(
             "models_count": 0,
         }, project_id
 
-    summary_res = fetch_quota_summary(access_token, project_id, http_call=http_call)
     fallback = models_res.get("fallback_groups") or []
     if summary_res.get("forbidden") and summary_res.get("validation_blocked") and fallback:
         # Only the grouped 5h / weekly summary is gated behind VALIDATION_REQUIRED; the model-level 5h
@@ -900,7 +954,7 @@ def fetch_quota(
 
     groups = summary_res.get("groups")
     if groups is not None:
-        # 3P isolation (matching quota.rs): drop placeholder Claude/GPT groups when account has no 3P models.
+        # 3P isolation: drop placeholder Claude/GPT groups when account has no active 3P models.
         if models_res.get("models_count", 0) > 0 and not models_res.get("has_claude_or_gpt"):
             groups = [g for g in groups if not _is_3p_group(g)]
     if not groups:

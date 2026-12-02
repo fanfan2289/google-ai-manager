@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
 import json
 import os
@@ -51,7 +52,7 @@ UI_HTML_PATH = SCRIPT_DIR / "monitor_ui.html"
 STATIC_DIR = SCRIPT_DIR / "static"
 STATIC_RE = re.compile(r"^[a-z0-9_-]{1,64}\.(png|svg|woff2)$")
 STATIC_TYPES = {"png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2"}
-APP_VERSION = "2.10.2"
+APP_VERSION = "2.10.3"
 
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
@@ -617,7 +618,7 @@ class MonitorEngine:
         self.broker = broker
         # Read-only mode (`--no-probe`): never allocates GPUs; used for safe UI / provider testing.
         self.probe_disabled = probe_disabled
-        self.providers = ProviderHub(ttl_seconds=120)
+        self.providers = ProviderHub(ttl_seconds=120, max_workers=10)
         self.providers.register(colab_provider.ColabProvider())
         self.providers.register(GoogleStorageProvider())
         self.accounts = AccountsHub(colab_bin=self._colab_bin(), env=self._colab_env)
@@ -681,6 +682,7 @@ class MonitorEngine:
         self._server_shutdown_cb: Any = None
         # Kernel keep-alive for CLAIMED_MANUAL holds; runs on its own thread, never in the watchdog.
         self._keepalive_thread: threading.Thread | None = None
+        self._ag_refresh_thread: threading.Thread | None = None
         self.keepalive = hold_keepalive.ManualKeepalive(
             get_hold=self._hold_copy,
             get_settings=self._keepalive_settings,
@@ -1158,11 +1160,13 @@ class MonitorEngine:
         return result
 
     def accounts_overview(self, *, force: bool = False) -> dict[str, Any]:
-        """Per-account Colab + storage snapshots and de-duplicated totals."""
+        """Per-account Colab + storage snapshots and de-duplicated totals (refreshed concurrently)."""
         names = self.accounts.names()
-        per = {name: self.providers.snapshot_many(name, ["colab", "google_storage", "antigravity", "flow_credits", "gcp_credits"],
-                                                  force=force)
-               for name in names}
+        per = self.providers.snapshot_accounts(
+            names,
+            ["colab", "google_storage", "antigravity", "flow_credits", "gcp_credits"],
+            force=force,
+        )
         return {"accounts": per, "totals": aggregate_account_totals(per)}
 
     # ------------------------------------------------------------------ Colab session manager (v2.3)
@@ -1172,11 +1176,13 @@ class MonitorEngine:
             cached = self._sessions_cache
             if cached and not force and time.time() - cached[0] < 10:
                 return cached[1]
-            raw = []
-            for acct_name, st in colab_meter._iter_states(None):
+            states = colab_meter._iter_states(None)
+
+            def _query_one(pair: tuple[str, Any]) -> dict[str, Any]:
+                acct_name, st = pair
                 try:
                     q = colab_meter._query_account(acct_name, st)
-                    raw.append({
+                    return {
                         "account": acct_name,
                         "balance": q.get("balance"),
                         "rate_hourly": q.get("rate_hourly"),
@@ -1185,9 +1191,15 @@ class MonitorEngine:
                             {k: a.get(k) for k in ("name", "endpoint", "hardware", "shape", "variant")}
                             for a in q.get("assignments") or []
                         ],
-                    })
+                    }
                 except Exception as exc:
-                    raw.append({"account": acct_name, "assignments": [], "error": str(exc)[:300]})
+                    return {"account": acct_name, "assignments": [], "error": str(exc)[:300]}
+
+            if len(states) > 1:
+                with ThreadPoolExecutor(max_workers=min(5, len(states)), thread_name_prefix="colab-sess") as pool:
+                    raw = list(pool.map(_query_one, states))
+            else:
+                raw = [_query_one(pair) for pair in states]
             now = _now_ts()
             live = {a["endpoint"] for r in raw for a in r["assignments"]}
             for ep in live:
@@ -2435,6 +2447,28 @@ class MonitorEngine:
             self._wake_event.wait(timeout=0.5)
             self._wake_event.clear()
 
+    def _antigravity_refresh_loop(self) -> None:
+        """Keep Antigravity quota cache warm (startup refresh + every 10 min, parallel, skips cooldowns)."""
+        startup_delay_s = 3.0
+        startup_min_age_s = 180.0
+        interval_s = 600.0
+        if self._stop_event.wait(timeout=startup_delay_s):
+            return
+        first = True
+        while not self._stop_event.is_set():
+            try:
+                if self.antigravity.list_accounts():
+                    self.antigravity.all_accounts(
+                        refresh=True,
+                        min_age_seconds=startup_min_age_s if first else 0.0,
+                    )
+                    self.providers.invalidate()
+            except Exception as exc:
+                print(f"[{_now_iso()}] [gpu_monitor] Antigravity 后台刷新异常: {exc}", file=sys.stderr, flush=True)
+            first = False
+            if self._stop_event.wait(timeout=interval_s):
+                return
+
     def start(self) -> None:
         self._thread = threading.Thread(target=self._loop, name="gpu-monitor-loop", daemon=True)
         self._thread.start()
@@ -2446,6 +2480,9 @@ class MonitorEngine:
             self._keepalive_thread = threading.Thread(
                 target=self.keepalive.run, args=(self._stop_event,), name="manual-keepalive", daemon=True)
             self._keepalive_thread.start()
+            self._ag_refresh_thread = threading.Thread(
+                target=self._antigravity_refresh_loop, name="antigravity-refresh", daemon=True)
+            self._ag_refresh_thread.start()
 
     def stop(self) -> None:
         self._stop_event.set()
@@ -2453,6 +2490,8 @@ class MonitorEngine:
         self.keepalive.fence(None)  # no beat after shutdown starts; kills an in-flight one
         if self._keepalive_thread and self._keepalive_thread.is_alive():
             self._keepalive_thread.join(timeout=3.0)
+        if self._ag_refresh_thread and self._ag_refresh_thread.is_alive():
+            self._ag_refresh_thread.join(timeout=3.0)
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=5.0)
         if self._watchdog_thread and self._watchdog_thread.is_alive():
@@ -2980,7 +3019,7 @@ def make_handler(engine: MonitorEngine, listen_host: str | None = None):
                     elif action == "refresh":
                         email = str(body.get("email") or "").strip()
                         if email:
-                            snap = ag.refresh_account(email, force=True).to_dict()
+                            snap = ag.refresh_account(email, force=True, bypass_cooldown=True).to_dict()
                             engine._on_antigravity_changed(email)
                             res = {"ok": True, "snapshot": snap, **engine.antigravity_payload(refresh=False)}
                         else:

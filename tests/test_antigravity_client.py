@@ -469,6 +469,89 @@ class ProviderAndOAuthManagerTests(unittest.TestCase):
         self.assertTrue(p.remove_account("new@example.com"))
         self.assertEqual(p.list_accounts(), [])
 
+    def test_fetch_quota_runs_three_endpoints_concurrently(self) -> None:
+        import threading
+
+        barrier = threading.Barrier(3, timeout=3.0)
+
+        def fake_http(url, **kw):
+            barrier.wait()  # only succeeds if all 3 calls are in flight simultaneously
+            if "loadCodeAssist" in url:
+                return 200, json.dumps({"cloudaicompanionProject": "p1", "paidTier": {"id": "g1-pro-tier"}})
+            if "fetchAvailableModels" in url:
+                return 200, json.dumps({"models": {"gemini-4": {}}})
+            if "retrieveUserQuotaSummary" in url:
+                return 200, json.dumps({"groups": [{"displayName": "Gemini Models", "buckets": [
+                    {"bucketId": "gemini-5h", "window": "5h", "remainingFraction": 0.8}
+                ]}]})
+            raise AssertionError(url)
+
+        q, pid = agc.fetch_quota("fake-tok", cached_project_id="p1", http_call=fake_http, sleep=lambda _: None)
+        self.assertEqual(pid, "p1")
+        self.assertEqual(q["subscription_tier"], "PRO")
+        self.assertEqual(len(q["quota_groups"]), 1)
+
+    def test_all_accounts_refreshes_in_parallel_and_skips_validation_cooldown(self) -> None:
+        import threading
+        from providers.antigravity import resolve_batch_concurrency
+
+        self.assertEqual(resolve_batch_concurrency(0), 1)
+        self.assertEqual(resolve_batch_concurrency(99), 20)
+        self.assertEqual(resolve_batch_concurrency(4), 4)
+
+        # 3 normal accounts must enter fetch concurrently + 1 validation-cooldown account must be skipped in batch.
+        barrier = threading.Barrier(3, timeout=3.0)
+        seen_tokens: list[str] = []
+        seen_lock = threading.Lock()
+
+        def fake_http(url, **kw):
+            tok = (kw.get("headers") or {}).get("Authorization", "")
+            if "loadCodeAssist" in url:
+                with seen_lock:
+                    seen_tokens.append(tok)
+                if "TOK_COOLDOWN" not in tok:
+                    barrier.wait()
+                return 200, json.dumps({"paidTier": {"id": "g1-pro-tier"}})
+            if "fetchAvailableModels" in url:
+                return 200, json.dumps({"models": {"gemini-4": {}}})
+            if "retrieveUserQuotaSummary" in url:
+                return 200, json.dumps({"groups": [{"displayName": "Gemini Models", "buckets": [
+                    {"bucketId": "gemini-5h", "window": "5h", "remainingFraction": 0.5}
+                ]}]})
+            raise AssertionError(url)
+
+        p = AntigravityProvider(home=self.home, http_call=fake_http)
+        future_exp = int(time.time()) + 3600
+        for idx in (1, 2, 3):
+            p.store.upsert(
+                f"u{idx}@example.com",
+                token={"access_token": f"TOK_{idx}", "refresh_token": f"RT_{idx}", "expiry_ts": future_exp},
+                quota={"last_updated": 0, "quota_groups": []},
+            )
+        p.store.upsert(
+            "u4@example.com",
+            token={"access_token": "TOK_COOLDOWN", "refresh_token": "RT_4", "expiry_ts": future_exp},
+            quota={
+                "last_updated": int(time.time()) - 120,
+                "is_forbidden": True,
+                "validation_blocked": True,
+                "validation_blocked_until": int(time.time()) + 300,
+                "quota_groups": [],
+            },
+        )
+
+        rows = p.all_accounts(refresh=True, concurrency=5, pacing_seconds=0)
+        self.assertEqual([r["account"] for r in rows], [f"u{i}@example.com" for i in (1, 2, 3, 4)])
+        self.assertEqual([r["status"] for r in rows[:3]], [OK, OK, OK])
+        self.assertEqual(rows[3]["status"], ERROR)
+        # Cooldown account was skipped during batch refresh
+        self.assertFalse(any("TOK_COOLDOWN" in t for t in seen_tokens))
+
+        # Single-account manual recheck bypasses cooldown
+        snap = p.refresh_account("u4@example.com", force=True, bypass_cooldown=True)
+        self.assertEqual(snap.status, OK)
+        self.assertTrue(any("TOK_COOLDOWN" in t for t in seen_tokens))
+
 
 if __name__ == "__main__":
     unittest.main()
