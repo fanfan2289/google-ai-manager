@@ -73,7 +73,9 @@ This repository (`google-ai-manager`) is collaboratively developed by multiple A
 
 ## 3. Status & Roadmap
 
-Done (v2.9): accounts hub with one-click OAuth, failover, provider layer (Colab, storage, Antigravity, Flow, Cloud credits), overview dashboard, Colab session manager, command runner, light/dark themes, settings tabs + About. Product scope: deep-track only the five monthly Pro allowances (Colab CCU, Flow, Cloud credits, storage, Antigravity); other benefits are links only. Do not add drama/model-download features back into the app.
+Released **v1.0.0** (first stable release; internal builds before it were numbered v2.0–v2.10.4, which is why section 1 mentions v2.x). Releases are git tags `vX.Y.Z` on `main`; `APP_VERSION` / `EXPECTED_VERSION` must equal the tag without the `v`.
+
+Done (v1.0.0): standalone Antigravity OAuth quota (v2.10), accounts hub with one-click OAuth, failover, provider layer (Colab, storage, Antigravity, Flow, Cloud credits), overview dashboard, Colab session manager, command runner, light/dark themes, settings tabs + About. Product scope: deep-track only the five monthly Pro allowances (Colab CCU, Flow, Cloud credits, storage, Antigravity); other benefits are links only. Do not add drama/model-download features back into the app.
 
 Next:
 1. Verify Cloud credit parsing once a billing account / free trial exists (claimed and trial-active pages are untested).

@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%2B%20WSL2-0078D6)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+[![Release](https://img.shields.io/github/v/release/fanfan2289/google-ai-manager)](https://github.com/fanfan2289/google-ai-manager/releases)
 
 **一个面板管好 Google AI Pro 的五项每月额度，抢 Colab GPU 也不怕"幽灵扣费"。**
 
@@ -14,7 +15,7 @@
 
 **Google AI Manager** 是一款给 **Google AI Pro** 用户用的 Windows 桌面应用（Edge WebView2 + 系统托盘，后端运行在 WSL2）。它把一个或多个 Google 账号每月发放的额度集中到一个面板里，同时提供 Colab GPU 抢卡、锁卡和防扣费保护。
 
-当前版本：**v2.9.6**
+当前版本：**v1.0.0**（首个正式版，[下载与更新说明](https://github.com/fanfan2289/google-ai-manager/releases)）
 
 ---
 
@@ -27,14 +28,20 @@
 | 🎬 **Flow 积分** | 余额、近 24 小时 / 7 天用量、余额曲线、还能生成约多少条 Veo 视频 | Flow 网页自身的只读查询（实验性） |
 | ☁️ **Google Cloud 赠金** | $300 免费试用状态、开发者计划每月 $10、每笔剩余金额与到期日 | 开发者计划权益页与 Cloud 结算页（实验性） |
 | 💾 **云盘存储** | 已用 / 总量、云盘文件 / Gmail 与相册 / 回收站构成 | Drive v3 官方接口 |
-| 🛸 **Antigravity（反重力）** | Gemini、Claude / GPT 的 5 小时与每周剩余 | Antigravity Tools 本地缓存（只读） |
+| 🛸 **Antigravity（反重力）** | Gemini、Claude / GPT 两组模型的 5 小时与每周剩余、订阅等级（FREE / PRO / ULTRA） | 本工具独立 OAuth 授权后直连 Cloud Code 接口（只读查询，每 10 分钟自动刷新） |
 
 首页下方的「需要处理」会列出：锁卡中的 GPU、环境自检问题、未领取或快到期的赠金、Flow 余额不足、回收站过大等。
 
 ### 👤 多账号
 - **一键添加 / 重新登录**：点「开始 OAuth 授权」，在默认浏览器里登录 Google 即自动完成，无需复制授权码；账号名按邮箱自动生成。
 - 云盘授权同样一键完成；支持显示名称、标签、颜色、备注，以及带保护的删除。
-- 多账号额度汇总；抢卡时主号余额不足、被限流或授权失效会自动切换到备用号。
+- 多账号额度汇总，账号卡片显示订阅等级徽章；抢卡时主号余额不足、被限流或授权失效会自动切换到备用号。
+
+### 🛸 Antigravity 额度
+- 在 Antigravity 页一键授权后即可查看每个账号的额度，**不需要安装 Antigravity Tools**；多账号并发刷新。
+- 只在 Antigravity 页授权过的邮箱会标为「仅 Antigravity」；Google 要求账号验证（`VALIDATION_REQUIRED`）时显示「需验证」并给出验证入口，不会显示假的 100%。
+- 可选：本机装有 Antigravity Tools 时，可在 Antigravity 页把桌面版 / CLI 切换到指定账号（只调用它自己的命令行）。
+- 首次使用需在 Antigravity 页填写一次 OAuth 客户端（client_id / client_secret），仅保存在本机私有目录。
 
 ### ⚡ Colab 算力（一个入口，四个子页）
 - **抢卡与锁卡**：探测 G4 / A100 / H100 / L4 / T4 余量（缺货不扣费），命中后可自动锁卡（默认关闭，只记录不锁卡，需在抢卡页打开）；无人认领到时自动关机。
@@ -87,6 +94,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
 3. **启动**：双击 `desktop_app\start.bat`，或给它建一个桌面快捷方式（加 `--web` 参数改用浏览器打开 `http://127.0.0.1:8765`）。
 4. **添加账号**：打开「👤 账号管理 → 添加账号 → 开始 OAuth 授权」。
 5. **可选**：在「设置 → 实验功能」打开 Flow 积分与 Cloud 赠金读取，然后在账号卡片上点「🔗 连接」，在弹出的专用 Edge 窗口里登录一次。
+6. **可选**：在「🛸 Antigravity」页填写 OAuth 客户端后点授权，即可读取 Antigravity 额度。
 
 ### 命令行入口（可选）
 统一用 `.\scripts\Invoke-GAM.ps1 <模式>` 调用：
@@ -108,6 +116,7 @@ google-ai-manager/
 ├── desktop_app/
 │   ├── start.bat               # 启动桌面端（双击或建快捷方式）
 │   ├── colab_gpu_tools.py      # Windows 桌面外壳：WebView2 窗口 + 系统托盘 + JS 桥
+│   ├── antigravity_switch.py   # 可选：调用 Antigravity Tools 命令行切换账号
 │   └── flow_credits.py         # 专用 Edge 配置的网页读取（Flow 积分、Cloud 赠金）
 ├── scripts/
 │   ├── colab_gpu_monitor.py    # 后端：探测、锁卡、看门狗、会话管理、REST + SSE 接口（127.0.0.1:8765）
@@ -115,10 +124,14 @@ google-ai-manager/
 │   ├── colab_meter.py          # CCU 对账、全量强杀、死人开关看门狗
 │   ├── gam_oauth_loopback.py   # 一键登录（本机回调）
 │   ├── wsl_run_remote.sh       # 在 GPU 上运行命令的通用运行器
+│   ├── install.ps1             # 一键安装 / 环境检查
+│   ├── design_lint.py          # 界面规范检查（DESIGN.md）
 │   ├── wsl_setup_env.sh / wsl_auth.sh / Invoke-GAM.ps1
-│   └── static/                 # 关于页图片
-├── providers/                  # 额度插件：colab / google_storage / antigravity / flow_credits / gcp_credits
-│                               #   accounts_hub(多账号) / colab_sessions / remote_runner / benefits / selfcheck / netcfg / paths
+│   └── static/                 # 字体与关于页图片
+├── providers/                  # 额度插件：colab / google_storage / antigravity(+antigravity_client) / flow_credits / gcp_credits
+│                               #   accounts_hub(多账号) / colab_sessions / remote_runner / hold_keepalive / benefits
+│                               #   selfcheck / localguard(本地接口防护) / netcfg / paths
+├── docs/                       # INSTALL_WITH_AI.md 等文档
 └── tests/                      # 单元测试
 ```
 
@@ -126,7 +139,8 @@ google-ai-manager/
 
 ## 安全与隐私
 
-- **令牌**：Google 账号凭据由 colab-ext 保存在 WSL 本机（权限 0600），本工具不接触、不保存任何令牌。一键登录只把一次性授权码交给官方 `colab` 命令行。
+- **Colab / 云盘令牌**：Google 账号凭据由 colab-ext 保存在 WSL 本机（权限 0600），本工具不接触、不保存这些令牌。一键登录只把一次性授权码交给官方 `colab` 命令行。
+- **Antigravity 令牌**：Antigravity 额度使用本工具自己的 OAuth 授权，OAuth 客户端与各账号令牌只保存在本机 `~/.google-ai-manager/`（`antigravity_oauth.json`、`antigravity_accounts.json`，权限 0600），只用于查询额度，不写日志、不进仓库、不发往 Google 以外的地址。
 - **网页读取**：Flow 积分与 Cloud 赠金在每个账号专用的 Edge 配置里、在网页内部完成查询，只把数字和状态传回应用；登录状态、Cookie、邮箱、结算账号编号都不离开浏览器页面。这是非官方方式，网页改版可能失效，默认关闭。
 - **本地数据**：设置、账号备注、额度历史保存在 `~/.google-ai-manager/`（目录 0700 / 文件 0600）。
 - **不进仓库**：`logs/`、`outputs/`、`downloads/`、`*.db`、`active_hold.json`、`gpu_monitor_config.json`、`.venv-desktop/` 均已加入 `.gitignore`。
@@ -154,8 +168,24 @@ wsl.exe -d Ubuntu -e python3 -u scripts/colab_gpu_monitor.py --port 8766 --no-pr
 
 ## 版本记录
 
+### v1.0.0（首个正式版）
+- 总览五项每月额度：Colab 计算单元、Flow 积分、Google Cloud 赠金、云盘存储、Antigravity
+- 多账号一键 OAuth、订阅等级徽章（FREE / PRO / ULTRA）、抢卡失败自动切换备用号
+- Antigravity 独立 OAuth 直连额度：两组模型的 5 小时与每周窗口、多账号并发刷新、每 10 分钟自动刷新、账号验证提示
+- Colab 抢卡 / 锁卡 / 会话管理 / 运行命令 / 探测统计，Colab 页可直接添加账号
+- 防扣费保护：探测即释放并复核、锁卡持久化 + 1 秒看门狗、死人开关、一键强杀
+- 一键安装脚本、本地接口防 DNS 重绑定、浅色 / 深色主题、网络代理设置
+
+### 1.0 之前的开发版本
+
+正式版之前，应用内部按 v2.x 编号迭代（以下版本没有单独发布）。
+
 | 版本 | 主要内容 |
 |---|---|
+| v2.10.4 | 总览 Antigravity 卡片显示两组模型的 5 小时与每周额度；FREE / PRO / ULTRA 徽章；Colab 页增加「添加账号」 |
+| v2.10.3 | Antigravity 与总览并发刷新；账号验证冷却；每 10 分钟自动刷新 |
+| v2.10.2 | Antigravity 账号验证（VALIDATION_REQUIRED）提示与降级显示；账号同步；卡片溢出修复 |
+| v2.10.1 | Antigravity 独立 OAuth，直连 Cloud Code 接口读取额度，不再依赖 Antigravity Tools 缓存 |
 | v2.9.6 | 手动使用（CLAIMED_MANUAL）期间每 5 分钟向内核发一次空语句心跳，防止 nohup 后台服务所在的空闲内核被 Colab 提前回收；不延长 120 分钟兜底时间，未认领 / 运行命令中的卡不发；可在 `manual_keepalive_on` / `manual_keepalive_sec` 关闭或调整 |
 | v2.9.5 | 顶部导航始终显示文字；环境自检并入设置；左上角改为通用连接状态；Colab 抢卡页控件合并为一行；Antigravity 的 IDE 改称"桌面版" |
 | v2.9.4 | 添加账号改为"一个邮箱 = 一个账号"：重复邮箱不再建第二个账号；账号卡片按服务（Colab / 云盘 / Antigravity / 网页读取）分行显示授权状态并可单独补授权 |

@@ -2,9 +2,9 @@
 
 ## 支持的版本
 
-只维护 `main` 分支的最新版本。请先更新到最新代码再确认问题是否仍然存在。
+只维护最新的正式版（[Releases](https://github.com/fanfan2289/google-ai-manager/releases)，当前为 v1.0.x）和 `main` 分支。请先更新到最新版本再确认问题是否仍然存在。
 
-Only the latest `main` is supported.
+Only the latest release (currently v1.0.x) and `main` are supported.
 
 ## 报告漏洞
 

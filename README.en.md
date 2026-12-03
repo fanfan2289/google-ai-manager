@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%2B%20WSL2-0078D6)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+[![Release](https://img.shields.io/github/v/release/fanfan2289/google-ai-manager)](https://github.com/fanfan2289/google-ai-manager/releases)
 
 **One panel for your five monthly Google AI Pro allowances — and Colab GPU grabbing without ghost billing.**
 
@@ -16,7 +17,8 @@
 **Google AI Pro** users. It gathers the monthly allowances of one or more Google accounts into one
 panel and adds Colab GPU grabbing with strict anti-ghost-billing guards.
 
-Current version: **v2.9.6**
+Current version: **v1.0.0** — the first stable release ([release notes](https://github.com/fanfan2289/google-ai-manager/releases)).
+Before 1.0 the app was numbered v2.x internally; those builds were never released separately.
 
 ## Features
 
@@ -25,11 +27,15 @@ Current version: **v2.9.6**
   - Flow credits: balance, 24 h / 7 d usage, trend chart, estimated Veo clips left (experimental).
   - Google Cloud credits: $300 free-trial status, Developer Program $10/month, per-credit expiry (experimental).
   - Google One storage: usage and breakdown (Drive files / Gmail & Photos / trash).
-  - Antigravity: Gemini and Claude/GPT 5-hour and weekly windows (read from the Antigravity Tools cache).
+  - Antigravity: 5-hour and weekly windows for both the Gemini and Claude / GPT model groups, plus the
+    subscription tier (FREE / PRO / ULTRA). Read directly from the Cloud Code API after the app's own
+    OAuth sign-in; Antigravity Tools is not required. Refreshed concurrently every 10 minutes.
   - A to-do list highlights holds, self-check issues, unclaimed or expiring credits and low balances.
 - **Accounts**: one-click OAuth sign-in (the browser login completes through a localhost callback; no
   code to paste), Drive consent, labels and notes, guarded removal, totals across accounts, and
-  failover to backup accounts when grabbing GPUs.
+  failover to backup accounts when grabbing GPUs. Accounts that Google asks to verify
+  (`VALIDATION_REQUIRED`) show "verification needed" with a link instead of a fake 100 %. If
+  Antigravity Tools happens to be installed, the Antigravity page can also switch its desktop / CLI account.
 - **Colab** (one entry, four sub-tabs): grab & hold GPUs with auto-shutdown; a session manager for every
   billed VM (open in Colab web, terminal, GPU status, files, restart kernel, stop one VM); run a command
   on the held GPU; probe statistics.
@@ -63,10 +69,15 @@ only reports. Using an AI coding agent? Paste the prompt in [docs/INSTALL_WITH_A
 4. **Accounts → Add account → Start OAuth**.
 5. Optional: enable Flow / Cloud credit reading in **Settings → Experimental**, then **Connect** on an
    account card and sign in once in the dedicated Edge window.
+6. Optional: on the **Antigravity** page, enter an OAuth client (client_id / client_secret) once, then
+   authorise each account to read its Antigravity quota.
 
 ## Privacy & security
 
-- Credentials stay with `google-colab-cli` / `colab-ext` in WSL (`0600`); the app never handles tokens.
+- Colab / Drive credentials stay with `google-colab-cli` / `colab-ext` in WSL (`0600`); the app never handles them.
+- Antigravity uses the app's own OAuth: the client config and per-account tokens live only in
+  `~/.google-ai-manager/antigravity_oauth.json` and `antigravity_accounts.json` (`0600`), are used only to
+  query quota, and are never logged or committed.
 - Flow and Cloud credits are read inside a dedicated per-account browser page; only numbers and states
   leave it. Unofficial and off by default.
 - App settings, notes and history live in `~/.google-ai-manager/` (`0700` / `0600`), never in the repo.

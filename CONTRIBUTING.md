@@ -54,7 +54,7 @@ git grep -nIE 'AIza[0-9A-Za-z_-]{30,}|ya29\.|1//0[0-9A-Za-z_-]{20,}|GOCSPX-|sk-[
 ```
 
 - 提交信息用 `feat:` / `fix:` / `docs:` / `chore:` / `refactor:` 前缀，一个 PR 只做一件事。
-- `APP_VERSION`（`scripts/colab_gpu_monitor.py`）与 `EXPECTED_VERSION`（`desktop_app/colab_gpu_tools.py`）必须一致。
+- `APP_VERSION`（`scripts/colab_gpu_monitor.py`）与 `EXPECTED_VERSION`（`desktop_app/colab_gpu_tools.py`）必须一致；版本号遵循语义化版本（自 v1.0.0 起），发布时在 `main` 上打 `vX.Y.Z` tag，并在 README 的「版本记录」补一行。
 - `.py` / `.sh` 用 LF 换行，`.ps1` / `.bat` 用 CRLF（见 `.gitattributes`）。
 
 ## 报告安全问题

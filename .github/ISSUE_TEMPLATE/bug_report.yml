@@ -13,7 +13,7 @@ body:
     attributes:
       label: 版本 / Version
       description: 「设置 → 关于」里显示的版本号
-      placeholder: v2.9.6
+      placeholder: v1.0.0
     validations:
       required: true
   - type: dropdown
