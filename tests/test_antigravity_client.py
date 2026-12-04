@@ -560,6 +560,36 @@ class ProviderAndOAuthManagerTests(unittest.TestCase):
         self.assertEqual(snap.status, OK)
         self.assertTrue(any("TOK_COOLDOWN" in t for t in seen_tokens))
 
+    def test_export_fresh_credentials_refreshes_when_id_token_missing(self) -> None:
+        calls: list[str] = []
+
+        def fake_http(url, **kw):
+            calls.append(url)
+            self.assertIn("oauth2.googleapis.com/token", url)
+            return 200, json.dumps({
+                "access_token": "NEW_AT",
+                "id_token": "NEW_ID_JWT",
+                "expires_in": 3600,
+                "token_type": "Bearer",
+            })
+
+        p = AntigravityProvider(home=self.home, http_call=fake_http)
+        p.save_oauth_config(client_id="fake-cid.apps.googleusercontent.com", client_secret="fake-secret")
+        p.store.upsert(
+            "pro@example.com",
+            token={"access_token": "OLD_AT", "refresh_token": "RT_PRO", "expiry_ts": int(time.time()) + 3600},
+        )
+        cred = p.export_fresh_credentials("Pro@Example.com")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(cred["email"], "pro@example.com")
+        self.assertEqual(cred["access_token"], "NEW_AT")
+        self.assertEqual(cred["refresh_token"], "RT_PRO")
+        self.assertEqual(cred["id_token"], "NEW_ID_JWT")
+        # Second call reuses cached id_token + fresh access_token without another HTTP call
+        cred2 = p.export_fresh_credentials("pro@example.com")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(cred2["id_token"], "NEW_ID_JWT")
+
 
 if __name__ == "__main__":
     unittest.main()

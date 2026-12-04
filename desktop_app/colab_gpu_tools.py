@@ -33,7 +33,7 @@ try:  # optional: Google Flow credits reader (needs websocket-client)
 except Exception:  # pragma: no cover - missing dependency just disables the feature
     flow_reader = None
 
-import antigravity_switch  # Antigravity account switching via Antigravity Tools' own CLI (no tokens here)
+import antigravity_switch  # Standalone Antigravity desktop/CLI switching (zero Antigravity Tools dependency)
 
 FLOW_REFRESH_SECONDS = 30 * 60
 GCP_REFRESH_SECONDS = 6 * 3600
@@ -428,13 +428,15 @@ class DesktopController:
         os.startfile(str(DOWNLOADS_DIR))
         return {"ok": True}
 
-    # ---- Antigravity: switching runs inside Antigravity Tools' CLI (subprocess only, no UI objects) ----
+    # ---- Antigravity: standalone local switching (zero Antigravity Tools dependency; no tokens returned to UI) ----
     def antigravity_current(self) -> dict[str, Any]:
         return antigravity_switch.current()
 
     def antigravity_switch(self, email: str, target: str) -> dict[str, Any]:
         res = antigravity_switch.switch(email, target)
-        _log_desktop(f"Antigravity switch ({target}): ok={res.get('ok')} rc={res.get('returncode')}")
+        reason = res.get("reason") or "ok"
+        mode = res.get("mode") or "-"
+        _log_desktop(f"Antigravity switch ({target}): ok={res.get('ok')} mode={mode} reason={reason}")
         return res
 
     # ---- Google Flow credits (experimental; dedicated Edge profile per account) ----

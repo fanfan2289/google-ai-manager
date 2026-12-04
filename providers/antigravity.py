@@ -262,6 +262,8 @@ class AntigravityProvider(QuotaProvider):
             "expiry_ts": tok["expiry_ts"],
             "project_id": project_id,
         }
+        if tok.get("id_token"):
+            token_record["id_token"] = tok["id_token"]
         saved = self.store.upsert(
             email,
             name=name,
@@ -313,16 +315,44 @@ class AntigravityProvider(QuotaProvider):
         refreshed = agc.refresh_access_token(
             cfg["client_id"], cfg["client_secret"], refresh, http_call=self._http_call
         )
+        new_tok: dict[str, Any] = {
+            "access_token": refreshed["access_token"],
+            "refresh_token": refreshed["refresh_token"],
+            "expiry_ts": refreshed["expiry_ts"],
+        }
+        if refreshed.get("id_token"):
+            new_tok["id_token"] = refreshed["id_token"]
         self.store.upsert(
             email,
-            token={
-                "access_token": refreshed["access_token"],
-                "refresh_token": refreshed["refresh_token"],
-                "expiry_ts": refreshed["expiry_ts"],
-            },
+            token=new_tok,
             clear_auth_error=True,
         )
         return refreshed["access_token"]
+
+    def export_fresh_credentials(self, email: str) -> dict[str, Any]:
+        """Return fresh OAuth credentials for local desktop switching (never expose over HTTP APIs)."""
+        key = _norm_email(email)
+        rec = self.store.get_internal(key)
+        if not rec:
+            raise agc.AntigravityConfigError(f"账号 {email} 尚未在 Google AI Manager 中完成 Antigravity 授权")
+        tok = rec.get("token") if isinstance(rec.get("token"), dict) else {}
+        need_refresh = not str(tok.get("id_token") or "").strip()
+        self._ensure_access_token(key, rec, force_refresh=need_refresh)
+        fresh = self.store.get_internal(key) or rec
+        ftok = fresh.get("token") if isinstance(fresh.get("token"), dict) else {}
+        access = str(ftok.get("access_token") or "").strip()
+        refresh = str(ftok.get("refresh_token") or "").strip()
+        if not access or not refresh:
+            raise agc.AntigravityAuthError("账号凭据不完整，请重新授权 Antigravity")
+        expiry_ts = int(float(ftok.get("expiry_ts") or (time.time() + 3600)))
+        return {
+            "email": str(fresh.get("email") or key),
+            "access_token": access,
+            "refresh_token": refresh,
+            "id_token": str(ftok.get("id_token") or "").strip() or None,
+            "expiry_ts": expiry_ts,
+            "token_type": "Bearer",
+        }
 
     def _record_to_snapshot(self, rec: dict[str, Any], account_label: str, *, error_override: str | None = None) -> ProviderSnapshot:
         email = str(rec.get("email") or account_label)
@@ -583,3 +613,37 @@ __all__ = [
     "parse_quota",
     "resolve_batch_concurrency",
 ]
+
+
+def _cli_main(argv: list[str] | None = None) -> int:
+    """Private local CLI used by the Windows desktop shell for standalone Antigravity switching."""
+    import json
+    import sys
+    from . import netcfg
+
+    args = sys.argv[1:] if argv is None else list(argv)
+    if len(args) != 2 or args[0] != "export-cred":
+        sys.stderr.write("usage: python3 -m providers.antigravity export-cred <email>\n")
+        return 2
+    email = args[1].strip()
+    try:
+        netcfg.apply_proxy_env()
+    except Exception:
+        pass
+    try:
+        cred = AntigravityProvider().export_fresh_credentials(email)
+        sys.stdout.write(json.dumps({"ok": True, "cred": cred}, ensure_ascii=False) + "\n")
+        return 0
+    except agc.AntigravityAuthError as exc:
+        sys.stdout.write(json.dumps({"ok": False, "kind": "auth", "error": str(exc)}, ensure_ascii=False) + "\n")
+        return 1
+    except agc.AntigravityConfigError as exc:
+        sys.stdout.write(json.dumps({"ok": False, "kind": "config", "error": str(exc)}, ensure_ascii=False) + "\n")
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        sys.stdout.write(json.dumps({"ok": False, "kind": "error", "error": str(exc)}, ensure_ascii=False) + "\n")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli_main())

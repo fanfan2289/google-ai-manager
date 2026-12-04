@@ -2597,7 +2597,8 @@ applyTheme(document.documentElement.dataset.theme);
 let overviewLoading = false;
 let agAccounts = null;  // GET /api/antigravity: directly authorized Antigravity accounts
 let agOAuth = null;     // {configured, source, client_id_masked} from /api/antigravity
-let agLive = null;      // optional {agy, ide, classic} -> email when Antigravity Tools CLI happens to be installed
+let agLive = null;      // {agy, classic} -> email read directly from local Antigravity Desktop / CLI state
+let agLiveMeta = null;  // desktop_running, desktop_logged_out, classic_mismatch, desktop_actual
 let agLiveAt = 0;
 const hasAgBridge = () => Boolean(window.pywebview?.api?.antigravity_switch);
 let statsTab = "analytics";
@@ -2915,10 +2916,21 @@ function agVerify(email) {
 
 // Which account Antigravity desktop / CLI is signed in to (desktop app only; cached for a minute).
 async function loadAgLive(force = false) {
-  if (!hasAgBridge()) { agLive = null; return; }
+  if (!hasAgBridge()) { agLive = null; agLiveMeta = null; return; }
   if (!force && Date.now() - agLiveAt < 60000) return;
   const cur = await window.pywebview.api.antigravity_current().catch(() => null);
-  agLive = cur?.ok && cur?.installed ? cur.current : null;
+  if (cur?.ok && cur?.installed) {
+    agLive = cur.current || null;
+    agLiveMeta = {
+      desktop_running: Boolean(cur.desktop_running),
+      desktop_actual: cur.desktop_actual || null,
+      desktop_logged_out: Boolean(cur.desktop_logged_out),
+      classic_mismatch: Boolean(cur.classic_mismatch),
+    };
+  } else {
+    agLive = null;
+    agLiveMeta = null;
+  }
   agLiveAt = Date.now();
 }
 
@@ -4673,8 +4685,14 @@ function renderAntigravity() {
     freshest ? `额度更新于 ${escHtml(fmtWhen(freshest))}` : "",
   ];
   if (agLive) {
-    const curIde = rows.find(r => agIsCurrent(r, "classic"));
-    if (curIde) statusParts.push(`桌面版当前 <b>${escHtml(curIde.extra?.email || "-")}</b>`);
+    if (agLiveMeta?.desktop_logged_out) {
+      statusParts.push(`<span class="pill amber">桌面版当前停留在登录页</span>`);
+    } else if (agLive.classic) {
+      statusParts.push(`桌面版当前 <b>${escHtml(agLive.classic)}</b>`);
+    }
+    if (agLiveMeta?.classic_mismatch && !agLiveMeta?.desktop_logged_out) {
+      statusParts.push(`<span class="mx-dim" title="本机系统凭据与桌面版当前账号不一致，已按桌面版实际账号显示">已按桌面版实际账号校正</span>`);
+    }
   }
   document.getElementById("agStatus").innerHTML = statusParts.filter(Boolean).map(s => `<span>${s}</span>`).join("");
 
@@ -4725,9 +4743,19 @@ function renderAntigravity() {
       btns.push(`<button class="btn btn-sm" data-ag-act="refresh" data-email="${em}" ${dis}>刷新</button>`);
     }
     if (agLive && hasAgBridge()) {
-      const sw = (t, on) => on
-        ? `<button class="btn btn-sm" disabled>${agTargetName(t)}在用</button>`
-        : `<button class="btn btn-sm" data-ag-switch="${em}" data-target="${t}" ${agBusy ? "disabled" : ""}>切到${agTargetName(t)}</button>`;
+      const blockedReason = st.kind === "verify"
+        ? "该账号受 Google 验证限制，请先点击「去 Google 验证」完成后再切换"
+        : st.kind === "denied"
+          ? "该账号被 Google 拒绝访问，无法切换"
+          : st.kind === "reauth"
+            ? "该账号授权已失效，请先重新授权"
+            : "";
+      const partialTip = st.kind === "partial" ? "该账号存在 Google 验证限制，切换后桌面版可能退回登录页" : "";
+      const sw = (t, on) => {
+        if (on) return `<button class="btn btn-sm" disabled>${agTargetName(t)}在用</button>`;
+        if (blockedReason) return `<button class="btn btn-sm" disabled title="${escHtml(blockedReason)}">切到${agTargetName(t)}</button>`;
+        return `<button class="btn btn-sm" data-ag-switch="${em}" data-target="${t}"${partialTip ? ` title="${escHtml(partialTip)}"` : ""} ${agBusy ? "disabled" : ""}>切到${agTargetName(t)}</button>`;
+      };
       btns.push(sw("classic", onIde), sw("agy", onCli));
     }
     btns.push(`<button class="btn btn-sm btn-danger" data-ag-act="remove" data-email="${em}" ${agBusy ? "disabled" : ""}>移除</button>`);
@@ -4975,16 +5003,36 @@ async function agOAuthManualCode() {
 
 async function agSwitch(email, target, btn) {
   if (!hasAgBridge() || agBusy || !["agy", "ide", "classic"].includes(target)) return;
+  const row = agFind(email);
+  const st = agState(row);
+  if (st.kind === "verify" || st.kind === "denied" || st.kind === "reauth") {
+    const why = st.kind === "verify" ? "该账号受 Google 验证限制，请先完成验证后再切换"
+      : st.kind === "denied" ? "该账号被 Google 拒绝访问，无法切换"
+      : "该账号授权已失效，请先重新授权";
+    showToast(why, "amber");
+    return;
+  }
   const what = agTargetName(target);
-  const warn = target === "agy" ? "CLI 的登录凭据会被替换，正在运行的 agy 会话需要重新开始。" : "可能会重启 Antigravity，进行中的对话可能中断。";
-  if (!confirm(`把 Antigravity ${what} 切换到 ${email}？\n\n${warn}`)) return;
+  const warns = [
+    target === "agy"
+      ? "CLI 的登录凭据会被替换，正在运行的 agy 会话需要重新开始。"
+      : "可能会重启或热重载 Antigravity 桌面版，进行中的对话可能中断。",
+  ];
+  if (st.kind === "partial") {
+    warns.push("注意：该账号当前存在 Google 验证限制（周额度需验证），切换后桌面版可能会被拒并退回登录页，建议先完成「去 Google 验证」。");
+  }
+  if (!confirm(`把 Antigravity ${what} 切换到 ${email}？\n\n${warns.join("\n")}`)) return;
   agBusy = true;
   btn.textContent = "切换中...";
   document.querySelectorAll("#agGrid button[data-ag-switch]").forEach(b => (b.disabled = true));
   try {
     const r = await window.pywebview.api.antigravity_switch(email, target);
-    if (r?.ok) showToast(`Antigravity ${what} 已切换到 ${email}`, "emerald");
-    else showToast(`切换失败：${r?.error || "未知错误"}${r?.output ? "\n" + r.output.slice(-200) : ""}`, "crimson");
+    if (r?.ok) {
+      const suffix = target === "classic" && r.mode === "offline_write" ? "（凭据已写入，下次打开桌面版生效）" : "";
+      showToast(`Antigravity ${what} 已切换到 ${email}${suffix}`, "emerald");
+    } else {
+      showToast(`切换失败：${r?.error || "未知错误"}`, "crimson");
+    }
   } catch (e) {
     showToast("切换失败: " + e.message, "crimson");
   } finally {

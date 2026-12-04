@@ -34,8 +34,9 @@ Before 1.0 the app was numbered v2.x internally; those builds were never release
 - **Accounts**: one-click OAuth sign-in (the browser login completes through a localhost callback; no
   code to paste), Drive consent, labels and notes, guarded removal, totals across accounts, and
   failover to backup accounts when grabbing GPUs. Accounts that Google asks to verify
-  (`VALIDATION_REQUIRED`) show "verification needed" with a link instead of a fake 100 %. If
-  Antigravity Tools happens to be installed, the Antigravity page can also switch its desktop / CLI account.
+  (`VALIDATION_REQUIRED`) show "verification needed" with a link instead of a fake 100 %. The
+  Antigravity page also switches the Antigravity Desktop and CLI accounts directly (hot-reloading
+  `language_server.exe` with real post-switch verification — zero Antigravity Tools dependency).
 - **Colab** (one entry, four sub-tabs): grab & hold GPUs with auto-shutdown; a session manager for every
   billed VM (open in Colab web, terminal, GPU status, files, restart kernel, stop one VM); run a command
   on the held GPU; probe statistics.

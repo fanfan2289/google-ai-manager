@@ -323,6 +323,7 @@ def exchange_code(
             return {
                 "access_token": access_token,
                 "refresh_token": str(data.get("refresh_token") or "").strip() or None,
+                "id_token": str(data.get("id_token") or "").strip() or None,
                 "expires_in": expires_in,
                 "expiry_ts": int(time.time()) + max(60, expires_in),
                 "token_type": str(data.get("token_type") or "Bearer"),
@@ -368,8 +369,10 @@ def refresh_access_token(
             return {
                 "access_token": access_token,
                 "refresh_token": str(data.get("refresh_token") or "").strip() or refresh_token,
+                "id_token": str(data.get("id_token") or "").strip() or None,
                 "expires_in": expires_in,
                 "expiry_ts": int(time.time()) + max(60, expires_in),
+                "token_type": str(data.get("token_type") or "Bearer"),
             }
         last_err = _format_oauth_error(status, body)
         if ("invalid_grant" in body.lower() or is_transient_status(status)) and attempt == 0:

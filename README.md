@@ -40,7 +40,7 @@
 ### 🛸 Antigravity 额度
 - 在 Antigravity 页一键授权后即可查看每个账号的额度，**不需要安装 Antigravity Tools**；多账号并发刷新。
 - 只在 Antigravity 页授权过的邮箱会标为「仅 Antigravity」；Google 要求账号验证（`VALIDATION_REQUIRED`）时显示「需验证」并给出验证入口，不会显示假的 100%。
-- 可选：本机装有 Antigravity Tools 时，可在 Antigravity 页把桌面版 / CLI 切换到指定账号（只调用它自己的命令行）。
+- 支持在 Antigravity 页直接一键切换 Antigravity 桌面版（热重载 + 自动兜底重启 + 登录结果实测校验）与 CLI 账号，**完全不依赖 Antigravity Tools**；Google 受限账号自动拦截/提示，不再误报成功。
 - 首次使用需在 Antigravity 页填写一次 OAuth 客户端（client_id / client_secret），仅保存在本机私有目录。
 
 ### ⚡ Colab 算力（一个入口，四个子页）
@@ -116,7 +116,7 @@ google-ai-manager/
 ├── desktop_app/
 │   ├── start.bat               # 启动桌面端（双击或建快捷方式）
 │   ├── colab_gpu_tools.py      # Windows 桌面外壳：WebView2 窗口 + 系统托盘 + JS 桥
-│   ├── antigravity_switch.py   # 可选：调用 Antigravity Tools 命令行切换账号
+│   ├── antigravity_switch.py   # 独立切换 Antigravity 桌面版 / CLI 账号（零 Tools 依赖）
 │   └── flow_credits.py         # 专用 Edge 配置的网页读取（Flow 积分、Cloud 赠金）
 ├── scripts/
 │   ├── colab_gpu_monitor.py    # 后端：探测、锁卡、看门狗、会话管理、REST + SSE 接口（127.0.0.1:8765）
