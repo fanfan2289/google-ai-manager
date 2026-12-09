@@ -1029,7 +1029,12 @@
   .ov-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
   .ov-hero h2 { margin: 0; font-size: 18px; color: var(--text); }
   .ov-hero .ov-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-  .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  /* Five cards, Antigravity two tracks wide: 6 tracks = one row; 3 tracks = 2 rows; 2 tracks = 3 rows. */
+  .ov-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .ov-grid > .ov-wide { grid-column: span 2; }
+  .ov-grid > .card-sub, .ov-grid > .prov-err { grid-column: 1 / -1; }
+  @media (max-width: 1399px) { .ov-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 899px) { .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ov-card { background: var(--bg-card); border: 1px solid transparent; border-radius: 16px; padding: 20px 20px 20px;
              display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: border-color .15s, background .15s; min-height: 150px; }
   .ov-card:hover { border-color: var(--border-strong); background: var(--bg-card-2); }
@@ -1051,8 +1056,6 @@
   .ov-meter b.warn { color: var(--text-amber); }
   .ov-meter b.crit { color: var(--text-crimson); }
   .ov-line { font-size: 12px; color: var(--text-muted); }
-  .ov-acct { display: flex; min-width: 0; }
-  .ov-acct .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ov-foot { font-size: 12px; color: var(--text-dim); margin-top: auto; }
   .ov-bars { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--text-muted); }
   .ov-bars b { font-family: var(--mono); color: var(--text-strong); font-weight: 600; text-align: right; }
@@ -1335,11 +1338,13 @@
   .mx-table td:first-child, .mx-table th:first-child { padding-left: 0; }
   .mx-table tr:last-child td { border-bottom: 0; }
   .mx-table tr:hover td { background: transparent; }
+  .mx-table th:nth-child(-n+2), .mx-table td:nth-child(-n+2) { width: 1%; padding-right: 32px; }
+  .mx-table td[colspan] { width: auto; }
   .mx-name { font-weight: 600; color: var(--text-strong); white-space: nowrap; }
   .mx-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
   .mx-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .mx-pills .pill { padding: 0 8px; font-size: 12px; }
-  .mx-cell { min-width: 88px; }
+  .mx-cell { min-width: 88px; max-width: 200px; }
   .mx-top { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
   .mx-top b { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text-strong); }
   .mx-top span { font-size: 12px; color: var(--text-muted); }
@@ -1347,7 +1352,8 @@
   .mx-dim { font-size: 12px; color: var(--text-muted); }
   /* Antigravity quota: per model group a label, then the 5H and weekly windows side by side (number + bar) */
   .agw { display: flex; gap: 12px; }
-  .agw-card { flex-direction: column; margin-top: 4px; }
+  .agw-card { flex-wrap: wrap; gap: 12px 24px; margin-top: 4px; }
+  .agw-card .agw-grp { flex: 1 1 160px; }
   .agw-mx { gap: 24px; }
   .agw-grp { min-width: 0; }
   .agw-name { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; white-space: nowrap; }
@@ -2718,9 +2724,9 @@ function ovAccount() {
 function ovSnaps() { return (acctOverview?.accounts || {})[ovAccount()] || {}; }
 
 const OV_ICON = { zap: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3.5 5.5 13.5H11l-1 7 7.5-10H12z"/></svg>', film: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9.5h17M8 5l1.5 4.5M13 5l1.5 4.5"/></svg>', cloud: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6-1.4A4.5 4.5 0 0 1 17 18.5z"/></svg>', drive: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="13" width="17" height="6" rx="1.5"/><path d="M5 13 7.5 5.5h9L19 13M16.5 16h.01"/></svg>', orbit: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M4 16.5c-1.5-2.6 1.6-7 7-9.9s10.6-3 12-.4"/><path d="M20 7.5c1.5 2.6-1.6 7-7 9.9s-10.6 3-12 .4"/></svg>' };
-function ovCard(view, icon, name, pill, big, lines, foot) {
+function ovCard(view, icon, name, pill, big, lines, foot, cls = "") {
   const tip = String(foot || "").replace(/<[^>]+>/g, "").replace(/"/g, "&quot;");
-  return `<div class="ov-card" onclick="switchView('${view}')" title="${tip}">
+  return `<div class="ov-card${cls ? " " + cls : ""}" onclick="switchView('${view}')" title="${tip}">
     <div class="ov-head"><span class="ov-icon">${OV_ICON[icon] || ""}</span><span class="ov-name">${name}</span>${pill || ""}</div>
     ${big}${(lines || []).filter(Boolean).slice(0, 1).map(l => `<div class="ov-line">${l}</div>`).join("")}
   </div>`;
@@ -2772,15 +2778,15 @@ function renderOverview() {
     const best = list => list.slice().sort((a, b) => (b.e.gem?.pct ?? -1) - (a.e.gem?.pct ?? -1))[0];
     const cur = agOk.find(x => agIsCurrent(x.r, "classic")) || best(agOk.filter(isPro)) || best(agOk);
     const grid = agQuota(cur.r, "agw-card");
-    // The account chip sits on its own line under the title: inside the header it was cut to "fan…".
-    agCard = ovCard("antigravity", "orbit", "Antigravity", "",
-      `<div class="ov-acct"><span class="pill" title="当前展示账号">${escHtml(agLabel(cur.r))}</span></div>${grid || ovMsg("没有额度数据")}`,
+    // The card spans two grid tracks, so the account chip fits in the header like the other cards' pills.
+    agCard = ovCard("antigravity", "orbit", "Antigravity", `<span class="pill" title="当前展示账号">${escHtml(agLabel(cur.r))}</span>`,
+      grid || ovMsg("没有额度数据"),
       [`${avail} / ${ags.length} 个账号有余量`],
-      "直连获取的 5 小时 / 每周额度");
+      "直连获取的 5 小时 / 每周额度", "ov-wide");
   } else {
     const emptyMsg = agAccounts && agAccounts.length ? "还没有额度数据" : "未授权账号";
     agCard = ovCard("antigravity", "orbit", "Antigravity", "", ovMsg(emptyMsg),
-      [agAccounts && agAccounts.length ? "在 Antigravity 页刷新额度" : "在 Antigravity 页一键授权"], "");
+      [agAccounts && agAccounts.length ? "在 Antigravity 页刷新额度" : "在 Antigravity 页一键授权"], "", "ov-wide");
   }
 
   // Colab: sum of every account
