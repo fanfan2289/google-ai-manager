@@ -1338,13 +1338,16 @@
   .mx-table td:first-child, .mx-table th:first-child { padding-left: 0; }
   .mx-table tr:last-child td { border-bottom: 0; }
   .mx-table tr:hover td { background: transparent; }
-  .mx-table th:nth-child(-n+2), .mx-table td:nth-child(-n+2) { width: 1%; padding-right: 32px; }
-  .mx-table td[colspan] { width: auto; }
+  /* Eight equal value columns (4 Antigravity windows + Colab / Flow / Cloud / Drive); the account column takes the rest. */
+  .mx-table th.mx-col { width: 11%; }
+  .mx-table th.mx-grp { padding-bottom: 8px; }
+  .mx-table tr:nth-child(2) th { padding-top: 8px; padding-left: 12px; }
+  .mx-table td:first-child { padding-right: 24px; }
   .mx-name { font-weight: 600; color: var(--text-strong); white-space: nowrap; }
   .mx-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
   .mx-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .mx-pills .pill { padding: 0 8px; font-size: 12px; }
-  .mx-cell { min-width: 88px; max-width: 200px; }
+  .mx-cell { min-width: 64px; }
   .mx-top { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
   .mx-top b { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text-strong); }
   .mx-top span { font-size: 12px; color: var(--text-muted); }
@@ -1354,13 +1357,10 @@
   .agw { display: flex; gap: 12px; }
   .agw-card { flex-wrap: wrap; gap: 12px 24px; margin-top: 4px; }
   .agw-card .agw-grp { flex: 1 1 160px; }
-  .agw-mx { gap: 24px; }
   .agw-grp { min-width: 0; }
   .agw-name { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; white-space: nowrap; }
   .agw-row { display: flex; gap: 12px; }
   .agw-win { flex: 1; min-width: 0; }
-  .agw-mx .agw-grp { flex: none; }
-  .agw-mx .agw-win { flex: 0 0 80px; min-width: 80px; }
   .agw-top { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
   .agw-top span { font-size: 12px; color: var(--text-muted); }
   .agw-top b { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text-strong); }
@@ -2965,7 +2965,22 @@ function renderOverviewMatrix() {
       const st = agState(r);
       return st.kind === "verify" ? `<span class="mx-warn" title="${escHtml(st.tip || "")}">${st.text}</span>` : mxDim(st.kind === "nodata" ? "未缓存" : st.text);
     }
-    return agQuota(r, "agw-mx") || mxDim("没有额度数据");
+    return "";
+  };
+  // Four cells, one per window, so every value and bar in the table sits on the same grid.
+  const agCells = r => {
+    if (!r || r.status !== "ok") return `<td colspan="4">${agCell(r)}</td>`;
+    const w = agWin(r);
+    if (!w.gem && !w.cla) return `<td colspan="4">${mxDim("没有额度数据")}</td>`;
+    const blocked = Boolean(r.extra?.summary_blocked);
+    const one = (k, nm, win, full) => {
+      const x = w[k]?.[win];
+      if (x) return mxCell(fmtPct(x.pct), "", x.pct, remCls(x.pct), `${nm} ${full} ${fmtPct(x.pct)}${x.reset ? "（" + fmtCountdown(x.reset) + " 后重置）" : ""}`);
+      if (win === "wk" && w[k] && blocked) return `<span class="mx-warn" title="每周额度要等这个账号完成 Google 验证后才能读取">需验证</span>`;
+      return mxDim("—");
+    };
+    return [["gem", "Gemini"], ["cla", "Claude / GPT"]]
+      .map(([k, nm]) => `<td>${one(k, nm, "h5", "5 小时")}</td><td>${one(k, nm, "wk", "每周")}</td>`).join("");
   };
   const row = name => {
     const s = accts[name] || {};
@@ -2991,7 +3006,7 @@ function renderOverviewMatrix() {
     const drive = st && st.total ? mxCell(fmtBytes(st.used), `/ ${fmtBytes(st.total)}`, st.used / st.total * 100, usedCls(st.used / st.total * 100))
       : mxDim(s.google_storage?.status === "unauthorized" ? "需重新授权" : "未授权");
     return `<tr><td><div class="mx-name">${escHtml(meta.meta?.label || name)}</div><div class="mx-sub">${escHtml(meta.email || "")}</div>${pills.length ? `<div class="mx-pills">${pills.join("")}</div>` : ""}</td>
-      <td>${agCell(ag)}</td><td>${colab}</td><td>${flow}</td><td>${gcp}</td><td>${drive}</td></tr>`;
+      ${agCells(ag)}<td>${colab}</td><td>${flow}</td><td>${gcp}</td><td>${drive}</td></tr>`;
   };
   // Antigravity-only accounts: a free account simply has no Colab / Flow / credits allowance (its free
   // Drive space is not read, so it is not claimed as missing); a paid one has them but is not read here.
@@ -2999,10 +3014,12 @@ function renderOverviewMatrix() {
     const free = String(r.extra?.tier || "").toUpperCase() === "FREE";
     return `<tr><td><div class="mx-name">${escHtml(agLabel(r))}</div><div class="mx-sub">${escHtml(r.extra?.email || "")}</div>
       <div class="mx-pills">${tierPill(r.extra?.tier)}${free ? "" : `<span class="pill">仅 Antigravity</span>`}${agIsCurrent(r, "classic") ? `<span class="pill">Antigravity 在用</span>` : ""}</div></td>
-      <td>${agCell(r)}</td><td colspan="4">${mxDim(free ? "免费账号，没有 Colab / Flow / 赠金额度" : "未加入账号管理，这几项没有读取")}</td></tr>`;
+      ${agCells(r)}<td colspan="4">${mxDim(free ? "免费账号，没有 Colab / Flow / 赠金额度" : "未加入账号管理，这几项没有读取")}</td></tr>`;
   };
   box.innerHTML = `<div class="table-wrap"><table class="mx-table">
-    <tr><th>账号</th><th>Antigravity</th><th>Colab</th><th>Flow 积分</th><th>Cloud 赠金</th><th>云盘</th></tr>
+    <tr><th rowspan="2">账号</th><th colspan="2" class="mx-grp">Antigravity · Gemini</th><th colspan="2" class="mx-grp">Antigravity · Claude / GPT</th>
+      <th rowspan="2" class="mx-col">Colab</th><th rowspan="2" class="mx-col">Flow 积分</th><th rowspan="2" class="mx-col">Cloud 赠金</th><th rowspan="2" class="mx-col">云盘</th></tr>
+    <tr><th class="mx-col">5H</th><th class="mx-col">周</th><th class="mx-col">5H</th><th class="mx-col">周</th></tr>
     ${names.map(row).join("")}${agOnly.map(agRow).join("")}</table></div>`;
 }
 
